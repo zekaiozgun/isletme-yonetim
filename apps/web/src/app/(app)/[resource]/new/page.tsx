@@ -13,10 +13,26 @@ interface MeResponse {
   role: 'YONETICI' | 'CALISAN';
 }
 
-export default async function NewResourcePage({ params }: { params: Promise<{ resource: string }> }) {
+export default async function NewResourcePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ resource: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { resource: slug } = await params;
+  const sp = await searchParams;
   const resource = getResource(slug);
   if (!resource) notFound();
+
+  const prefillAnimalId = typeof sp.animal_id === 'string' ? sp.animal_id : undefined;
+  const prefillDamId = typeof sp.dam_id === 'string' ? sp.dam_id : undefined;
+  const prefillMotherId = typeof sp.mother_id === 'string' ? sp.mother_id : undefined;
+  const initialValues: Record<string, unknown> = {};
+  if (prefillAnimalId) initialValues.animal_id = prefillAnimalId;
+  if (prefillDamId) initialValues.dam_id = prefillDamId;
+  if (prefillMotherId) initialValues.mother_id = prefillMotherId;
+  const hasInitialValues = Object.keys(initialValues).length > 0;
 
   const { options, clientFields } = await loadFormOptions(resource);
   const action = createResource.bind(null, resource.slug);
@@ -48,6 +64,7 @@ export default async function NewResourcePage({ params }: { params: Promise<{ re
           diseases={diseases.map((d) => ({ id: Number(d.id), name: String(d.name) }))}
           medications={medications.map((m) => ({ id: Number(m.id), name: String(m.name) }))}
           dosageUnits={dosageUnits.map((u) => ({ id: Number(u.id), name: String(u.name) }))}
+          defaultAnimalId={prefillAnimalId}
         />
       </div>
     );
@@ -94,6 +111,7 @@ export default async function NewResourcePage({ params }: { params: Promise<{ re
           options={options}
           action={action}
           submitLabel={`${resource.singularTitle} Ekle`}
+          initialValues={hasInitialValues ? initialValues : undefined}
           warningField={warningField}
           redirectTo={`/${resource.slug}`}
         />
@@ -103,6 +121,7 @@ export default async function NewResourcePage({ params }: { params: Promise<{ re
           options={options}
           action={action}
           submitLabel={`${resource.singularTitle} Ekle`}
+          initialValues={hasInitialValues ? initialValues : undefined}
           requireConfirmation={requireConfirmation}
           warningField={warningField}
           redirectTo={`/${resource.slug}`}

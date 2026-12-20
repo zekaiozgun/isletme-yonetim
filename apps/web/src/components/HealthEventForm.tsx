@@ -52,6 +52,7 @@ export function HealthEventForm({
   dosageUnits,
   eventId,
   initial,
+  defaultAnimalId,
 }: {
   animals: AnimalOption[];
   eventTypes: LookupOption[];
@@ -62,9 +63,10 @@ export function HealthEventForm({
    * updateHealthEventAction çağrılır). */
   eventId?: string;
   initial?: HealthEventFormInitial;
+  defaultAnimalId?: string;
 }) {
   const router = useRouter();
-  const [animalId, setAnimalId] = useState(initial?.animalId ?? '');
+  const [animalId, setAnimalId] = useState(initial?.animalId ?? defaultAnimalId ?? '');
   const [eventTypeId, setEventTypeId] = useState(initial?.eventTypeId ?? '');
   const [eventDate, setEventDate] = useState(initial?.eventDate ?? todayIso());
   const [diseaseId, setDiseaseId] = useState(initial?.diseaseId ?? '');

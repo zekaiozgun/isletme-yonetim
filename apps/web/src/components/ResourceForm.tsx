@@ -82,7 +82,7 @@ interface ResourceFormProps {
 }
 
 const inputClass =
-  'w-full rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500';
+  'min-h-[44px] w-full rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500 sm:min-h-0 sm:py-1.5 sm:text-sm';
 
 export function ResourceForm({
   fields,
@@ -207,12 +207,12 @@ export function ResourceForm({
       )}
 
       {!readOnly && (
-        <div className="flex gap-3">
+        <div className="sticky bottom-16 z-10 -mx-4 flex gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0">
           {showingReview && (
             <button
               type="button"
               onClick={() => setStep('form')}
-              className="rounded border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="min-h-[44px] flex-1 rounded border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:min-h-0 sm:flex-none"
             >
               Düzenle
             </button>
@@ -221,7 +221,7 @@ export function ResourceForm({
             <button
               type="button"
               onClick={handleReviewClick}
-              className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
+              className="min-h-[44px] flex-1 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 sm:min-h-0 sm:flex-none"
             >
               İncele ve Onayla
             </button>
@@ -229,7 +229,7 @@ export function ResourceForm({
             <button
               type="submit"
               disabled={pending || isRedirecting}
-              className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+              className="min-h-[44px] flex-1 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50 sm:min-h-0 sm:flex-none"
             >
               {pending || isRedirecting ? 'Kaydediliyor...' : requireConfirmation ? 'Onayla ve Kaydet' : submitLabel}
             </button>
@@ -346,6 +346,7 @@ function FieldInput({
           id={field.name}
           name={field.name}
           type="number"
+          inputMode="numeric"
           step="1"
           required={field.required}
           disabled={disabled}
@@ -359,6 +360,7 @@ function FieldInput({
           id={field.name}
           name={field.name}
           type="number"
+          inputMode="decimal"
           step="0.01"
           required={field.required}
           disabled={disabled}

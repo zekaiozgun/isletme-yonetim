@@ -2,9 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { groupedMainResources, groupedLookupResources, quickAccessResources } from '@/lib/resources';
 import { logoutAction } from '@/lib/auth';
+import { QuickAnimalSearch } from '@/components/QuickAnimalSearch';
 
 export interface SidebarUser {
   username: string;
@@ -199,11 +200,20 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
 
 export function Sidebar({ user }: { user: SidebarUser }) {
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
 
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    function onOpenMenu() {
+      setOpen(true);
+    }
+    window.addEventListener('isletme:open-mobile-menu', onOpenMenu);
+    return () => window.removeEventListener('isletme:open-mobile-menu', onOpenMenu);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -216,21 +226,35 @@ export function Sidebar({ user }: { user: SidebarUser }) {
   return (
     <>
       {/* Mobil üst çubuk */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 lg:hidden print:hidden">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden print:hidden">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label="Menüyü aç"
+            aria-expanded={open}
+            className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
+              <path d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+          </button>
+          <Link href="/" className="truncate text-base font-semibold text-slate-900">
+            İşletme Yönetim
+          </Link>
+        </div>
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Menüyü aç"
-          aria-expanded={open}
-          className="-ml-1.5 flex h-9 w-9 items-center justify-center rounded text-slate-600 hover:bg-slate-100"
+          onClick={() => setSearchOpen(true)}
+          aria-label="Hızlı küpe ara"
+          className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 active:bg-slate-100"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
-            <path d="M4 6h16M4 12h16M4 18h16" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-slate-500">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
           </svg>
+          <span>Küpe Ara</span>
         </button>
-        <Link href="/" className="text-base font-semibold text-slate-900">
-          İşletme Yönetim
-        </Link>
       </header>
 
       {/* Mobil karartma katmanı */}
@@ -269,12 +293,27 @@ export function Sidebar({ user }: { user: SidebarUser }) {
 
       {/* Masaüstü sabit kenar çubuğu */}
       <nav className="hidden w-64 shrink-0 border-r border-slate-200 bg-slate-50 p-4 lg:block print:hidden">
-        <Link href="/" className="mb-6 block text-lg font-semibold text-slate-900">
-          İşletme Yönetim
-        </Link>
+        <div className="mb-4 flex items-center justify-between gap-2">
+          <Link href="/" className="text-lg font-semibold text-slate-900">
+            İşletme Yönetim
+          </Link>
+        </div>
+        <button
+          type="button"
+          onClick={() => setSearchOpen(true)}
+          className="mb-4 flex w-full items-center gap-2 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-500 hover:border-slate-400 hover:text-slate-700"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <span>Hızlı küpe ara...</span>
+        </button>
         <UserBadge user={user} />
         <NavLinks role={user.role} />
       </nav>
+
+      <QuickAnimalSearch open={searchOpen} onClose={() => setSearchOpen(false)} />
     </>
   );
 }

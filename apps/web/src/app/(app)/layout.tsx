@@ -1,5 +1,6 @@
 import { apiGet } from '@/lib/api';
 import { Sidebar, type SidebarUser } from '@/components/Sidebar';
+import { MobileBottomNav } from '@/components/MobileBottomNav';
 
 interface MeResponse {
   username: string;
@@ -18,7 +19,8 @@ export default async function AppLayout({
   return (
     <div className="flex min-h-full flex-col lg:flex-row print:block">
       <Sidebar user={user} />
-      <main className="min-w-0 flex-1 p-4 sm:p-6 print:p-0">{children}</main>
+      <main className="min-w-0 flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-6 print:p-0">{children}</main>
+      <MobileBottomNav />
     </div>
   );
 }

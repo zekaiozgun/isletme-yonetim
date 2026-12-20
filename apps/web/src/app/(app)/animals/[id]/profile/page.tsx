@@ -349,6 +349,45 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
         )}
       </div>
 
+      {isActiveStatus && (
+        <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+          <Link
+            href={`/health-events/new?animal_id=${id}`}
+            className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 active:bg-slate-100"
+          >
+            + Sağlık
+          </Link>
+          <Link
+            href={`/weight-records/new?animal_id=${id}`}
+            className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 active:bg-slate-100"
+          >
+            + Tartım
+          </Link>
+          <Link
+            href={`/pen-assignments/new?animal_id=${id}`}
+            className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 active:bg-slate-100"
+          >
+            + Padok
+          </Link>
+          {genderName.toLocaleLowerCase('tr-TR').includes('dişi') && (
+            <>
+              <Link
+                href={`/breeding-events/new?dam_id=${id}`}
+                className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 active:bg-slate-100"
+              >
+                + Tohumlama
+              </Link>
+              <Link
+                href={`/animals/new?mother_id=${id}`}
+                className="inline-flex min-h-[38px] items-center rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900 shadow-2xs hover:bg-emerald-100"
+              >
+                + Doğum (Yavru)
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
       <div className="mb-2 flex flex-wrap gap-1.5">
         <Chip>{genderName}</Chip>
         <Chip>{breedName}</Chip>

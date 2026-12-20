@@ -25,6 +25,7 @@ export function BreedingEventForm({
   submitLabel,
   redirectTo,
   warningField,
+  initialValues,
 }: {
   fields: ClientFieldConfig[];
   options: Record<string, SelectOption[]>;
@@ -32,6 +33,7 @@ export function BreedingEventForm({
   submitLabel: string;
   redirectTo?: string;
   warningField?: { fieldName: string; matchValues: string[]; message: string };
+  initialValues?: Record<string, unknown>;
 }) {
   // ResourceForm'un 6 sn'lik sert-yenileme güvenlik ağı, kullanıcı uyarıyı
   // okurken/onaylarken kaydı yarıda kesmesin diye - bkz. ResourceForm.safetyNetGateRef.
@@ -73,6 +75,7 @@ export function BreedingEventForm({
       options={options}
       action={actionWithInbreedingCheck}
       submitLabel={submitLabel}
+      initialValues={initialValues}
       redirectTo={redirectTo}
       warningField={warningField}
       safetyNetGateRef={gateRef}

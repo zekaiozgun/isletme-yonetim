@@ -36,14 +36,23 @@ export function TableSearch({
 
   function applyFilter(value: string) {
     const needle = value.trim().toLocaleLowerCase('tr-TR');
-    const rows = containerRef.current?.querySelectorAll<HTMLTableRowElement>('tbody tr[data-search]');
-    let visibleCount = 0;
+    const rows = containerRef.current?.querySelectorAll<HTMLElement>('tbody tr[data-search]');
+    const cards = containerRef.current?.querySelectorAll<HTMLElement>('[data-search-card]');
+    let visibleRows = 0;
     rows?.forEach((row) => {
       const haystack = row.dataset.search ?? '';
       const match = needle === '' || haystack.includes(needle);
       row.classList.toggle('hidden', !match);
-      if (match) visibleCount += 1;
+      if (match) visibleRows += 1;
     });
+    let visibleCards = 0;
+    cards?.forEach((card) => {
+      const haystack = card.dataset.searchCard ?? '';
+      const match = needle === '' || haystack.includes(needle);
+      card.classList.toggle('hidden', !match);
+      if (match) visibleCards += 1;
+    });
+    const visibleCount = (rows && rows.length > 0 ? visibleRows : 0) + (cards && cards.length > 0 ? visibleCards : 0);
     setNoMatches(needle !== '' && visibleCount === 0);
   }
 
@@ -56,9 +65,9 @@ export function TableSearch({
             name="q"
             defaultValue={serverQuery}
             placeholder={placeholder}
-            className="w-full max-w-sm rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+            className="min-h-[44px] w-full max-w-sm rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:py-1.5 sm:text-sm"
           />
-          <button type="submit" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+          <button type="submit" className="min-h-[44px] rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 sm:min-h-0 sm:px-3 sm:py-1.5">
             Ara
           </button>
           {actions}
@@ -79,7 +88,7 @@ export function TableSearch({
             applyFilter(event.target.value);
           }}
           placeholder={placeholder}
-          className="w-full max-w-sm rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+          className="min-h-[44px] w-full max-w-sm rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:py-1.5 sm:text-sm"
         />
         {actions}
       </div>
