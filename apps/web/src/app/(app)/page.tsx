@@ -21,6 +21,7 @@ function formatPer100Cows(value: unknown): string {
 
 interface AttentionItem {
   key: string;
+  href: string;
   label: string;
   sublabel?: string;
 }
@@ -57,11 +58,16 @@ function AttentionSection({
       {items.length === 0 ? (
         <p className="text-sm text-slate-400">{emptyMessage}</p>
       ) : (
-        <ul className="space-y-1 text-sm">
+        <ul className="space-y-0.5 text-sm">
           {visible.map((item) => (
-            <li key={item.key} className="flex items-center justify-between gap-2">
-              <span className="font-medium text-slate-800">{item.label}</span>
-              {item.sublabel && <span className="text-slate-500">{item.sublabel}</span>}
+            <li key={item.key}>
+              <Link
+                href={item.href}
+                className="-mx-1.5 flex min-h-[36px] items-center justify-between gap-2 rounded px-1.5 py-1 hover:bg-slate-50 active:bg-slate-100 sm:min-h-0"
+              >
+                <span className="font-medium text-slate-800 underline-offset-2 hover:underline">{item.label}</span>
+                {item.sublabel && <span className="text-right text-slate-500">{item.sublabel}</span>}
+              </Link>
             </li>
           ))}
         </ul>
@@ -104,22 +110,34 @@ export default async function Home() {
   // reports.service.get_dashboard_summary'deki ayni filtre.
   const breedingNeeded: AttentionItem[] = breedingCandidates
     .filter((c) => c.reason_code !== 'postpartum_waiting')
-    .map((c) => ({ key: String(c.animal_id), label: String(c.tag_number), sublabel: String(c.reason ?? '') }));
+    .map((c) => ({
+      key: String(c.animal_id),
+      href: `/animals/${String(c.animal_id)}/profile`,
+      label: String(c.tag_number),
+      sublabel: String(c.reason ?? ''),
+    }));
 
   const checksNeeded: AttentionItem[] = bredAnimals
     .filter((b) => b.pregnancy_check_due === true)
     .map((b) => ({
       key: String(b.animal_id),
+      href: `/animals/${String(b.animal_id)}/profile`,
       label: String(b.tag_number),
       sublabel: `${String(b.days_since_service)} gün`,
     }));
 
   const upcomingCalvings: AttentionItem[] = bredAnimals
     .filter((b) => b.check_status === 'Gebe' && typeof b.days_until_calving === 'number' && b.days_until_calving <= 14)
-    .map((b) => ({ key: String(b.animal_id), label: String(b.tag_number), sublabel: formatDaysUntil(b.days_until_calving) }));
+    .map((b) => ({
+      key: String(b.animal_id),
+      href: `/animals/${String(b.animal_id)}/profile`,
+      label: String(b.tag_number),
+      sublabel: formatDaysUntil(b.days_until_calving),
+    }));
 
   const withdrawalsActive: AttentionItem[] = withdrawalPeriods.map((w) => ({
     key: `${String(w.animal_id)}-${String(w.event_date)}`,
+    href: `/animals/${String(w.animal_id)}/profile`,
     label: String(w.tag_number),
     sublabel: `${String(w.medication_name)} — ${String(w.days_remaining)} gün`,
   }));
