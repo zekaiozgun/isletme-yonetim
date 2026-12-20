@@ -141,6 +141,9 @@ export function RationForm({
     });
   }
 
+  const fieldClass =
+    'min-h-[44px] w-full rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:py-1.5 sm:text-sm';
+
   return (
     <div className="max-w-2xl space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -148,11 +151,7 @@ export function RationForm({
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Padok <span className="text-red-500">*</span>
           </label>
-          <select
-            value={penId}
-            onChange={(e) => setPenId(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-          >
+          <select value={penId} onChange={(e) => setPenId(e.target.value)} className={fieldClass}>
             <option value="" disabled>
               Seçiniz...
             </option>
@@ -167,39 +166,29 @@ export function RationForm({
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Başlangıç Tarihi <span className="text-red-500">*</span>
           </label>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-          />
+          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />
         </div>
       </div>
 
       <div>
         <label className="mb-1 block text-sm font-medium text-slate-700">Not</label>
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-        />
+        <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={fieldClass} />
       </div>
 
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1">
           <label className="block text-sm font-medium text-slate-700">
             Rasyon Kalemleri <span className="text-red-500">*</span>
           </label>
           <span className="text-xs text-slate-400">Miktar: hayvan başına, günlük</span>
         </div>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           {rows.map((row) => (
-            <div key={row.key} className="flex flex-wrap items-center gap-2 rounded border border-slate-200 p-2">
+            <div key={row.key} className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:bg-transparent sm:p-2">
               <select
                 value={row.feedItemId}
                 onChange={(e) => updateRow(row.key, { feedItemId: e.target.value })}
-                className="flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
+                className="min-h-[44px] w-full rounded border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:flex-1 sm:px-2 sm:py-1.5 sm:text-sm"
               >
                 <option value="">Yem ürünü seçin...</option>
                 {feedItems.map((item) => (
@@ -208,54 +197,59 @@ export function RationForm({
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
-                step="0.001"
-                min="0"
-                placeholder="Miktar"
-                value={row.dailyQuantityPerAnimal}
-                onChange={(e) => updateRow(row.key, { dailyQuantityPerAnimal: e.target.value })}
-                className="w-28 rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-              />
-              <select
-                value={row.unitId}
-                onChange={(e) => updateRow(row.key, { unitId: e.target.value })}
-                className="w-24 rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none"
-              >
-                {units.map((unit) => (
-                  <option key={unit.id} value={unit.id}>
-                    {unit.name}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={row.scopeId}
-                onChange={(e) => updateRow(row.key, { scopeId: e.target.value })}
-                className="w-full rounded border border-slate-300 px-2 py-1.5 text-sm text-slate-900 focus:border-slate-500 focus:outline-none sm:w-48"
-                title="Bu kalem padoktaki hangi hayvanlara uygulanır"
-              >
-                {scopes.map((scope) => (
-                  <option key={scope.id} value={scope.id}>
-                    {scope.name}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                onClick={() => removeRow(row.key)}
-                disabled={rows.length === 1}
-                className="rounded px-2 py-1.5 text-sm text-slate-400 hover:bg-slate-100 hover:text-red-600 disabled:opacity-30"
-                aria-label="Kalemi kaldır"
-              >
-                ✕
-              </button>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.001"
+                  min="0"
+                  placeholder="Miktar"
+                  value={row.dailyQuantityPerAnimal}
+                  onChange={(e) => updateRow(row.key, { dailyQuantityPerAnimal: e.target.value })}
+                  className="min-h-[44px] flex-1 rounded border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:w-28 sm:flex-none sm:px-2 sm:py-1.5 sm:text-sm"
+                />
+                <select
+                  value={row.unitId}
+                  onChange={(e) => updateRow(row.key, { unitId: e.target.value })}
+                  className="min-h-[44px] w-28 rounded border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:w-24 sm:px-2 sm:py-1.5 sm:text-sm"
+                >
+                  {units.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {unit.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-2 sm:w-auto">
+                <select
+                  value={row.scopeId}
+                  onChange={(e) => updateRow(row.key, { scopeId: e.target.value })}
+                  className="min-h-[44px] flex-1 rounded border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:w-48 sm:flex-none sm:px-2 sm:py-1.5 sm:text-sm"
+                  title="Bu kalem padoktaki hangi hayvanlara uygulanır"
+                >
+                  {scopes.map((scope) => (
+                    <option key={scope.id} value={scope.id}>
+                      {scope.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => removeRow(row.key)}
+                  disabled={rows.length === 1}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-slate-200 bg-white text-sm text-slate-500 hover:bg-slate-100 hover:text-red-600 disabled:opacity-30 sm:h-auto sm:w-auto sm:border-0 sm:bg-transparent sm:px-2 sm:py-1.5"
+                  aria-label="Kalemi kaldır"
+                >
+                  ✕
+                </button>
+              </div>
             </div>
           ))}
         </div>
         <button
           type="button"
           onClick={addRow}
-          className="mt-2 rounded border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          className="mt-2 min-h-[44px] w-full rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 sm:min-h-0 sm:w-auto sm:py-1.5"
         >
           + Kalem Ekle
         </button>
@@ -263,14 +257,16 @@ export function RationForm({
 
       {error && <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={isPending}
-        className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-      >
-        {isPending ? 'Kaydediliyor...' : rationId ? 'Değişiklikleri Kaydet' : 'Rasyonu Kaydet'}
-      </button>
+      <div className="sticky bottom-16 z-10 -mx-4 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-t-0 sm:bg-transparent sm:p-0">
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={isPending}
+          className="min-h-[44px] w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50 sm:min-h-0 sm:w-auto"
+        >
+          {isPending ? 'Kaydediliyor...' : rationId ? 'Değişiklikleri Kaydet' : 'Rasyonu Kaydet'}
+        </button>
+      </div>
     </div>
   );
 }

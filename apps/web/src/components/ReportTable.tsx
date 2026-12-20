@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ApiRecord } from '@/lib/api';
 import type { ReportConfig } from '@/lib/reports';
 import { toFilenameSafe } from '@/lib/format';
@@ -183,55 +184,123 @@ export function ReportTable({
         {rows.length === 0 ? (
           <p className="text-sm text-slate-500">Aramanızla eşleşen kayıt yok.</p>
         ) : (
-          <div className="overflow-x-auto rounded border border-slate-200 print:overflow-visible print:rounded-none print:border-none">
-            <table
-              className={`${hasWideColumn ? 'w-full' : 'w-auto'} divide-y divide-slate-200 text-sm print:text-[10px]`}
-            >
-              <thead className="bg-slate-50 print:bg-transparent">
-                <tr className="divide-x divide-slate-200">
-                  <th className="w-[1%] px-[0.5ch] py-1.5 text-left font-medium leading-tight text-slate-600">#</th>
-                  {report.columns.map((column) => (
-                    <th
-                      key={column.key}
-                      className={`text-left font-medium text-slate-600 ${headerClass(column.width)}`}
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {rows.map((row, index) => {
-                  const highlighted = report.rowHighlight?.(row) ?? false;
-                  const cellValues = report.columns.map((column) => formatCell(row, column));
-                  const searchText = cellValues.join(' ').toLocaleLowerCase('tr-TR');
-                  const rowBg = highlighted ? 'bg-amber-50' : index % 2 === 1 ? 'bg-slate-50/70' : undefined;
-                  return (
-                    <tr
-                      key={String(row.animal_id ?? row.pen_id ?? row.breeding_event_id ?? index)}
-                      data-search={searchText}
-                      className={`divide-x divide-slate-100 ${rowBg ?? ''}`}
-                    >
-                      <td
-                        className={`w-[1%] whitespace-nowrap px-[0.5ch] py-1.5 ${highlighted ? 'font-medium text-amber-900' : 'text-slate-500'}`}
+          <>
+            {/* Mobil kart görünümü (< 768px, baskıda gizli) */}
+            <div className="space-y-2.5 md:hidden print:hidden">
+              {rows.map((row, index) => {
+                const highlighted = report.rowHighlight?.(row) ?? false;
+                const cellValues = report.columns.map((column) => formatCell(row, column));
+                const searchText = cellValues.join(' ').toLocaleLowerCase('tr-TR');
+                const primaryValue = cellValues[0] ?? `#${index + 1}`;
+                const animalId = typeof row.animal_id === 'string' ? row.animal_id : null;
+                const detailItems = report.columns
+                  .map((column, colIdx) => ({
+                    key: column.key,
+                    label: column.label,
+                    value: cellValues[colIdx],
+                    wide: column.width === 'wide',
+                    extraClass: column.cellClassName?.(row),
+                    colIdx,
+                  }))
+                  .filter((item) => item.colIdx !== 0 && item.value && item.value !== '—');
+
+                return (
+                  <div
+                    key={String(row.animal_id ?? row.pen_id ?? row.breeding_event_id ?? index)}
+                    data-search-card={searchText}
+                    className={`rounded-xl border p-3.5 shadow-2xs ${
+                      highlighted ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    <div className="mb-2 flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="mr-1.5 text-xs text-slate-400">#{index + 1}</span>
+                        <span className={`text-base font-semibold ${highlighted ? 'text-amber-950' : 'text-slate-900'}`}>
+                          {primaryValue}
+                        </span>
+                      </div>
+                      {animalId && (
+                        <Link
+                          href={`/animals/${animalId}/profile`}
+                          className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 active:bg-slate-100"
+                        >
+                          Profil →
+                        </Link>
+                      )}
+                    </div>
+
+                    {detailItems.length > 0 && (
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                        {detailItems.map((item) => (
+                          <div key={item.key} className={item.wide ? 'col-span-2 min-w-0' : 'min-w-0'}>
+                            <dt className="text-slate-400">{item.label}</dt>
+                            <dd
+                              className={`break-words font-medium ${
+                                item.extraClass ?? (highlighted ? 'text-amber-950' : 'text-slate-700')
+                              }`}
+                            >
+                              {item.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Masaüstü ve A4 baskı tablo görünümü */}
+            <div className="hidden overflow-x-auto rounded border border-slate-200 md:block print:block print:overflow-visible print:rounded-none print:border-none">
+              <table
+                className={`${hasWideColumn ? 'w-full' : 'w-auto'} divide-y divide-slate-200 text-sm print:text-[10px]`}
+              >
+                <thead className="bg-slate-50 print:bg-transparent">
+                  <tr className="divide-x divide-slate-200">
+                    <th className="w-[1%] px-[0.5ch] py-1.5 text-left font-medium leading-tight text-slate-600">#</th>
+                    {report.columns.map((column) => (
+                      <th
+                        key={column.key}
+                        className={`text-left font-medium text-slate-600 ${headerClass(column.width)}`}
                       >
-                        {index + 1}
-                      </td>
-                      {report.columns.map((column, columnIndex) => {
-                        const cellExtra = column.cellClassName?.(row);
-                        const textClass = cellExtra ?? (highlighted ? 'font-medium text-amber-900' : 'text-slate-700');
-                        return (
-                          <td key={column.key} className={`${widthClass(column.width)} ${textClass}`}>
-                            {cellValues[columnIndex]}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {column.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((row, index) => {
+                    const highlighted = report.rowHighlight?.(row) ?? false;
+                    const cellValues = report.columns.map((column) => formatCell(row, column));
+                    const searchText = cellValues.join(' ').toLocaleLowerCase('tr-TR');
+                    const rowBg = highlighted ? 'bg-amber-50' : index % 2 === 1 ? 'bg-slate-50/70' : undefined;
+                    return (
+                      <tr
+                        key={String(row.animal_id ?? row.pen_id ?? row.breeding_event_id ?? index)}
+                        data-search={searchText}
+                        className={`divide-x divide-slate-100 ${rowBg ?? ''}`}
+                      >
+                        <td
+                          className={`w-[1%] whitespace-nowrap px-[0.5ch] py-1.5 ${highlighted ? 'font-medium text-amber-900' : 'text-slate-500'}`}
+                        >
+                          {index + 1}
+                        </td>
+                        {report.columns.map((column, columnIndex) => {
+                          const cellExtra = column.cellClassName?.(row);
+                          const textClass = cellExtra ?? (highlighted ? 'font-medium text-amber-900' : 'text-slate-700');
+                          return (
+                            <td key={column.key} className={`${widthClass(column.width)} ${textClass}`}>
+                              {cellValues[columnIndex]}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </TableSearch>
     </>
