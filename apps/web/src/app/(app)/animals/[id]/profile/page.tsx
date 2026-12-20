@@ -18,6 +18,18 @@ function findName(list: ApiRecord[], id: unknown): string | null {
   return item ? String(item.name) : null;
 }
 
+function formatMedicationsText(rawMeds: unknown): string {
+  const meds = Array.isArray(rawMeds) ? (rawMeds as ApiRecord[]) : [];
+  if (meds.length === 0) return '—';
+  return meds
+    .map((m) =>
+      m.dosage_amount !== null && m.dosage_amount !== undefined
+        ? `${String(m.medication_name)} (${String(m.dosage_amount)}${m.dosage_unit_name ? ' ' + String(m.dosage_unit_name) : ''})`
+        : String(m.medication_name)
+    )
+    .join(', ');
+}
+
 /** Hayvan Profili - tek bir hayvanla ilgili kimlik, soy kütüğü, kilo
  * trendi, üreme geçmişi, sağlık ve padok geçmişini TEK sayfada toplayan
  * salt-okunur bir görünüm. Hayvan Bilgisi (düzenleme) formundan bilinçli
@@ -120,6 +132,30 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
   const offspringList = [...offspringAsMother, ...offspringAsSire].sort((a, b) =>
     String(a.birth_date).localeCompare(String(b.birth_date))
   );
+
+  // Yavrularin olum ve saglik kayitlari (profilde + PDF'te hemen yavrunun
+  // altinda gosterilmek uzere). Sadece yavru varsa tek bir /health-events
+  // istegi atilir.
+  const offspringIds = new Set(offspringList.map((o) => String(o.animal_id)));
+  const offspringDeathMap = new Map<string, ApiRecord>();
+  for (const d of allDeaths) {
+    const aid = String(d.animal_id);
+    if (offspringIds.has(aid)) offspringDeathMap.set(aid, d);
+  }
+  const offspringHealthMap = new Map<string, ApiRecord[]>();
+  if (offspringList.length > 0) {
+    const allHealthEvents = await apiGetSafe<ApiRecord[]>('/health-events', []);
+    for (const h of allHealthEvents) {
+      const aid = String(h.animal_id);
+      if (!offspringIds.has(aid)) continue;
+      const bucket = offspringHealthMap.get(aid) ?? [];
+      bucket.push(h);
+      offspringHealthMap.set(aid, bucket);
+    }
+    for (const bucket of offspringHealthMap.values()) {
+      bucket.sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)));
+    }
+  }
 
   const weightPoints: TrendPoint[] = weightRecords
     .filter((w) => typeof w.weigh_date === 'string' && typeof w.weight_kg !== 'undefined' && w.weight_kg !== null)
@@ -254,36 +290,46 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
     rows: healthEvents
       .slice()
       .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)))
-      .map((h) => {
-        const meds = Array.isArray(h.medications) ? (h.medications as ApiRecord[]) : [];
-        const medsText =
-          meds.length === 0
-            ? '—'
-            : meds
-                .map((m) =>
-                  m.dosage_amount !== null && m.dosage_amount !== undefined
-                    ? `${String(m.medication_name)} (${String(m.dosage_amount)}${m.dosage_unit_name ? ' ' + String(m.dosage_unit_name) : ''})`
-                    : String(m.medication_name)
-                )
-                .join(', ');
-        return [
-          formatDateDMY(h.event_date),
-          findName(healthEventTypes, h.event_type_id) ?? '—',
-          findName(diseases, h.disease_id) ?? '—',
-          medsText,
-        ];
-      }),
+      .map((h) => [
+        formatDateDMY(h.event_date),
+        findName(healthEventTypes, h.event_type_id) ?? '—',
+        findName(diseases, h.disease_id) ?? '—',
+        formatMedicationsText(h.medications),
+      ]),
   });
   if (offspringList.length > 0) {
     pdfTables.push({
       title: 'Yavrular',
-      columns: ['Doğum Tarihi', 'Küpe No', 'D/E', 'Statü'],
-      rows: offspringList.map((o) => [
-        formatDateDMY(o.birth_date),
-        String(o.tag_number),
-        String(o.gender_name ?? '—'),
-        String(o.status_name ?? '—'),
-      ]),
+      columns: ['Doğum Tarihi', 'Küpe No', 'D/E', 'Statü', 'Ölüm / Sağlık Geçmişi'],
+      rows: offspringList.map((o) => {
+        const oid = String(o.animal_id);
+        const oDeath = offspringDeathMap.get(oid);
+        const oHealth = offspringHealthMap.get(oid) ?? [];
+        const detailParts: string[] = [];
+        if (oDeath) {
+          const reason = findName(deathReasons, oDeath.death_reason_id) ?? 'Belirtilmemiş';
+          const deathText = `Ölüm (${formatDateDMY(oDeath.death_date)}): ${reason}${oDeath.note ? ` — ${String(oDeath.note)}` : ''}`;
+          detailParts.push(deathText);
+        }
+        for (const h of oHealth) {
+          const typeName = findName(healthEventTypes, h.event_type_id) ?? 'Sağlık';
+          const diseaseName = findName(diseases, h.disease_id);
+          const medsText = formatMedicationsText(h.medications);
+          const segments = [
+            `${formatDateDMY(h.event_date)} ${typeName}`,
+            diseaseName ? `(${diseaseName})` : null,
+            medsText !== '—' ? `İlaç: ${medsText}` : null,
+          ].filter(Boolean);
+          detailParts.push(segments.join(' '));
+        }
+        return [
+          formatDateDMY(o.birth_date),
+          String(o.tag_number),
+          String(o.gender_name ?? '—'),
+          String(o.status_name ?? '—'),
+          detailParts.length > 0 ? detailParts.join(' ; ') : '—',
+        ];
+      }),
     });
   }
   pdfTables.push({
@@ -470,31 +516,74 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
                   {selfAsSire ? 'Bu hayvan bir damızlık boğa olarak kayıtlı, henüz yavrusu yok.' : 'Henüz kayıtlı yavrusu yok.'}
                 </p>
               ) : (
-                <div className="overflow-x-auto rounded border border-slate-200">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-50">
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium text-slate-600">Doğum Tarihi</th>
-                        <th className="px-3 py-2 text-left font-medium text-slate-600">Küpe No</th>
-                        <th className="px-3 py-2 text-left font-medium text-slate-600">D/E</th>
-                        <th className="px-3 py-2 text-left font-medium text-slate-600">Statü</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {offspringList.map((o) => (
-                        <tr key={String(o.animal_id)} className="border-t border-slate-100">
-                          <td className="px-3 py-1.5 text-slate-700">{formatDateDMY(o.birth_date)}</td>
-                          <td className="px-3 py-1.5">
-                            <Link href={`/animals/${o.animal_id}/profile`} className="font-medium text-slate-800 hover:underline">
+                <div className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
+                  {offspringList.map((o) => {
+                    const oid = String(o.animal_id);
+                    const oDeath = offspringDeathMap.get(oid);
+                    const oHealth = offspringHealthMap.get(oid) ?? [];
+                    const oStatus = String(o.status_name ?? '—');
+                    const oStatusTone =
+                      oStatus === 'Aktif'
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : oStatus === 'Öldü'
+                          ? 'bg-red-100 text-red-800'
+                          : 'bg-amber-100 text-amber-800';
+                    const oDeathReason = oDeath ? (findName(deathReasons, oDeath.death_reason_id) ?? 'Belirtilmemiş') : null;
+
+                    return (
+                      <div key={oid} className="px-3 py-2.5 text-sm">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                            <Link href={`/animals/${oid}/profile`} className="font-semibold text-slate-900 hover:underline">
                               {String(o.tag_number)}
                             </Link>
-                          </td>
-                          <td className="px-3 py-1.5 text-slate-700">{String(o.gender_name ?? '—')}</td>
-                          <td className="px-3 py-1.5 text-slate-700">{String(o.status_name ?? '—')}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                            <span className="text-xs text-slate-500">{formatDateDMY(o.birth_date)}</span>
+                            <span className="text-xs text-slate-500">{String(o.gender_name ?? '—')}</span>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {oHealth.length > 0 && (
+                              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                {oHealth.length} sağlık
+                              </span>
+                            )}
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${oStatusTone}`}>{oStatus}</span>
+                          </div>
+                        </div>
+
+                        {oDeath && (
+                          <div className="mt-2 rounded border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs text-red-900">
+                            <span className="font-semibold">Ölüm ({formatDateDMY(oDeath.death_date)}):</span> {oDeathReason}
+                            {oDeath.note ? ` · ${String(oDeath.note)}` : ''}
+                          </div>
+                        )}
+
+                        {oHealth.length > 0 && (
+                          <details className="mt-2 rounded border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 text-xs">
+                            <summary className="cursor-pointer select-none font-medium text-slate-700 hover:text-slate-900">
+                              Sağlık Uygulamaları ({oHealth.length})
+                            </summary>
+                            <ul className="mt-2 space-y-1.5 border-t border-slate-200 pt-2">
+                              {oHealth.map((h) => {
+                                const typeName = findName(healthEventTypes, h.event_type_id) ?? '—';
+                                const diseaseName = findName(diseases, h.disease_id);
+                                const medsText = formatMedicationsText(h.medications);
+                                return (
+                                  <li key={String(h.id)} className="text-slate-700">
+                                    <span className="font-medium text-slate-900">{formatDateDMY(h.event_date)}</span>
+                                    {' · '}
+                                    <span>{typeName}</span>
+                                    {diseaseName && <span className="text-slate-600"> ({diseaseName})</span>}
+                                    {medsText !== '—' && <span className="text-slate-600"> — {medsText}</span>}
+                                    {h.note ? <span className="text-slate-500"> · {String(h.note)}</span> : null}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </Section>
