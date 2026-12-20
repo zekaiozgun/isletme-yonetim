@@ -44,8 +44,17 @@ export function dateRangeReports(): ReportConfig[] {
  * dateRangeReports()'u `group` alanına göre kümeler (resources.ts'teki
  * groupedResources() ile aynı desen). */
 export function groupedDateRangeReports(): { group: string; items: ReportConfig[] }[] {
+  return groupReports(dateRangeReports());
+}
+
+/** Tüm raporları (anlık + tarihli + durum filtreli) konuya göre kümeler. */
+export function groupedAllReports(): { group: string; items: ReportConfig[] }[] {
+  return groupReports(reports);
+}
+
+function groupReports(list: ReportConfig[]): { group: string; items: ReportConfig[] }[] {
   const groups: { group: string; items: ReportConfig[] }[] = [];
-  for (const report of dateRangeReports()) {
+  for (const report of list) {
     let bucket = groups.find((g) => g.group === report.group);
     if (!bucket) {
       bucket = { group: report.group, items: [] };

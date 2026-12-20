@@ -1,6 +1,8 @@
 import type { ApiRecord } from '@/lib/api';
 import type { ReportConfig } from '@/lib/reports';
+import { toFilenameSafe } from '@/lib/format';
 import { TableSearch } from '@/components/TableSearch';
+import { CsvExportButton } from '@/components/CsvExportButton';
 
 function formatCell(row: ApiRecord, column: ReportConfig['columns'][number]): string {
   const raw = row[column.key];
@@ -39,8 +41,25 @@ export function GroupedOffspringList({
     groups[index].children.push(row);
   }
 
+  const csvHeaders = ['Ebeveyn', 'Sıra No', ...report.columns.map((c) => c.label)];
+  const csvRows = groups.flatMap((group) =>
+    group.children.map((row, index) => [
+      group.label,
+      String(index + 1),
+      ...report.columns.map((column) => formatCell(row, column)),
+    ])
+  );
+
   return (
-    <TableSearch serverQuery={searchQuery} placeholder={`${report.title} içinde ara...`}>
+    <TableSearch
+      serverQuery={searchQuery}
+      placeholder={`${report.title} içinde ara...`}
+      actions={
+        rows.length > 0 ? (
+          <CsvExportButton headers={csvHeaders} rows={csvRows} filename={`${toFilenameSafe(report.title)}.csv`} />
+        ) : undefined
+      }
+    >
       {rows.length === 0 ? (
         <p className="text-sm text-slate-500">
           {searchQuery ? 'Aramanızla eşleşen kayıt yok.' : 'Bu raporda şu anda gösterilecek kayıt yok.'}
