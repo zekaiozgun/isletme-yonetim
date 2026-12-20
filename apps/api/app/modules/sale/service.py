@@ -103,6 +103,12 @@ def get_sale(db: Session, sale_id: int) -> Sale:
 
 def update_sale(db: Session, sale_id: int, data: SaleCreate) -> Sale:
     sale = get_sale(db, sale_id)
+    # Hayvan degistirilirse eski hayvan "Satildi" statusunde, satis kaydi
+    # olmadan kalirdi - silme zaten statuyu dogru geri aldigi icin tek yol o.
+    if data.animal_id != sale.animal_id:
+        raise DomainError(
+            "Satış kaydındaki hayvan değiştirilemez. Yanlış hayvan seçildiyse bu kaydı silip yeniden girin."
+        )
     for key, value in data.model_dump().items():
         setattr(sale, key, value)
 

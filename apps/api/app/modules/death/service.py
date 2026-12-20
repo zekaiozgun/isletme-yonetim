@@ -62,6 +62,12 @@ def get_death(db: Session, death_id: int) -> Death:
 
 def update_death(db: Session, death_id: int, data: DeathCreate) -> Death:
     death = get_death(db, death_id)
+    # Hayvan degistirilirse eski hayvan "Oldu" statusunde, olum kaydi
+    # olmadan kalirdi - silme zaten statuyu dogru geri aldigi icin tek yol o.
+    if data.animal_id != death.animal_id:
+        raise DomainError(
+            "Ölüm kaydındaki hayvan değiştirilemez. Yanlış hayvan seçildiyse bu kaydı silip yeniden girin."
+        )
     for key, value in data.model_dump().items():
         setattr(death, key, value)
 
