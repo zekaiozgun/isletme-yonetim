@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { FieldType } from '@/lib/resources';
 import { formatDateDMY } from '@/lib/format';
+import { SearchableSelect } from '@/components/SearchableSelect';
 
 export type FormState = { error?: string; success?: true } | null;
 
@@ -191,7 +192,7 @@ export function ResourceForm({
         <div className="rounded border border-amber-300 bg-amber-50 p-4">
           <p className="mb-3 text-sm font-medium text-amber-900">
             Girdiğiniz bilgileri kontrol edin. Onayladıktan sonra bu kaydı değiştiremez ya da silemezsiniz — yanlış
-            giriş olursa "Hatalı Giriş İptali" ile pasife alınır.
+            giriş olursa &quot;Hatalı Giriş İptali&quot; ile pasife alınır.
           </p>
           <dl className="space-y-1 text-sm">
             {fields.map((field) => (
@@ -283,6 +284,22 @@ function FieldInput({
 }) {
   switch (field.type) {
     case 'select':
+      if (options.length > 10) {
+        return (
+          <SearchableSelect
+            id={field.name}
+            name={field.name}
+            options={options}
+            defaultValue={asText(initialValue)}
+            onChange={onValueChange}
+            required={field.required}
+            disabled={disabled}
+            allowEmpty={!field.required}
+            placeholder="Seçiniz..."
+            searchPlaceholder={`${field.label} içinde ara (son 4 hane / ad)...`}
+          />
+        );
+      }
       return (
         <select
           id={field.name}

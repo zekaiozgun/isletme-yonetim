@@ -17,9 +17,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: /fx/warm-cache uc noktasini cagir
+        env:
+          FX_WARM_CACHE_SECRET: ${{ secrets.FX_WARM_CACHE_SECRET }}
         run: |
-          response=$(curl -s -o /tmp/body.json -w "%{http_code}" --max-time 60 \
-            "https://isletme-yonetim.onrender.com/fx/warm-cache")
+          if [ -n "$FX_WARM_CACHE_SECRET" ]; then
+            response=$(curl -s -o /tmp/body.json -w "%{http_code}" --max-time 60 \
+              -H "X-Cron-Secret: $FX_WARM_CACHE_SECRET" \
+              "https://isletme-yonetim.onrender.com/fx/warm-cache")
+          else
+            response=$(curl -s -o /tmp/body.json -w "%{http_code}" --max-time 60 \
+              "https://isletme-yonetim.onrender.com/fx/warm-cache")
+          fi
           echo "HTTP $response"
           cat /tmp/body.json
           if [ "$response" != "200" ]; then

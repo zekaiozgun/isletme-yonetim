@@ -24,7 +24,7 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> LoginResponse
     user = service.authenticate_user(db, payload.username, payload.password)
     if user is None:
         raise HTTPException(status_code=401, detail="Kullanıcı adı veya şifre hatalı.")
-    token = create_access_token(user.id)
+    token = create_access_token(user.id, user.token_version)
     return LoginResponse(access_token=token, user=UserRead.model_validate(user))
 
 
@@ -81,3 +81,8 @@ def change_own_password(
 @router.post("/users/{user_id}/reset-password", response_model=UserRead, dependencies=[Depends(require_admin)])
 def reset_user_password(user_id: int, payload: ResetPasswordRequest, db: Session = Depends(get_db)) -> User:
     return service.reset_user_password(db, user_id, payload.new_password)
+
+
+@router.post("/users/{user_id}/revoke-sessions", response_model=UserRead, dependencies=[Depends(require_admin)])
+def revoke_user_sessions(user_id: int, db: Session = Depends(get_db)) -> User:
+    return service.revoke_user_sessions(db, user_id)

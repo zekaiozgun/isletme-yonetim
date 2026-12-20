@@ -7,6 +7,7 @@ import {
   updateHealthEventAction,
   type HealthEventMedicationInput,
 } from '@/lib/actions';
+import { SearchableSelect } from '@/components/SearchableSelect';
 
 interface AnimalOption {
   id: string;
@@ -162,16 +163,14 @@ export function HealthEventForm({
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Hayvan <span className="text-red-500">*</span>
           </label>
-          <select value={animalId} onChange={(e) => setAnimalId(e.target.value)} className={fieldClass}>
-            <option value="" disabled>
-              Seçiniz...
-            </option>
-            {animals.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.label}
-              </option>
-            ))}
-          </select>
+          <SearchableSelect
+            options={animals.map((a) => ({ value: a.id, label: a.label }))}
+            value={animalId}
+            onChange={setAnimalId}
+            required
+            placeholder="Hayvan seçiniz..."
+            searchPlaceholder="Küpe son 4 hane veya isim..."
+          />
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-slate-700">

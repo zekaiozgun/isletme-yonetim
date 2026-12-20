@@ -1,5 +1,11 @@
 import { apiGet, apiGetSafe, type ApiRecord } from '@/lib/api';
-import { activateUserAction, createUserAction, deactivateUserAction, resetUserPasswordAction } from '@/lib/auth';
+import {
+  activateUserAction,
+  createUserAction,
+  deactivateUserAction,
+  resetUserPasswordAction,
+  revokeUserSessionsAction,
+} from '@/lib/auth';
 import { ResourceForm, type ClientFieldConfig } from '@/components/ResourceForm';
 import { DeleteButton } from '@/components/DeleteButton';
 import { ActivateButton } from '@/components/ActivateButton';
@@ -81,12 +87,20 @@ export default async function UsersPage() {
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {u.is_active ? (
-                      <DeleteButton
-                        action={deactivateUserAction.bind(null, u.id)}
-                        confirmMessage={`"${u.username}" kullanıcısını pasifleştirmek istediğinize emin misiniz? Giriş yapamaz hâle gelir, kaydı silinmez.`}
-                        label="Pasifleştir"
-                        pendingLabel="Pasifleştiriliyor..."
-                      />
+                      <>
+                        <DeleteButton
+                          action={deactivateUserAction.bind(null, u.id)}
+                          confirmMessage={`"${u.username}" kullanıcısını pasifleştirmek istediğinize emin misiniz? Giriş yapamaz hâle gelir, kaydı silinmez.`}
+                          label="Pasifleştir"
+                          pendingLabel="Pasifleştiriliyor..."
+                        />
+                        <DeleteButton
+                          action={revokeUserSessionsAction.bind(null, u.id)}
+                          confirmMessage={`"${u.username}" kullanıcısının tüm telefon ve bilgisayarlardaki açık oturumlarını kapatmak istediğinize emin misiniz? Tekrar şifreyle giriş yapması gerekecek.`}
+                          label="Oturumları Kapat"
+                          pendingLabel="Kapatılıyor..."
+                        />
+                      </>
                     ) : (
                       <ActivateButton action={activateUserAction.bind(null, u.id)} />
                     )}

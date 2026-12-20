@@ -51,6 +51,7 @@ def deactivate_user(db: Session, user_id: int) -> User:
     if user is None:
         raise NotFoundError(f"Kullanıcı bulunamadı: {user_id}")
     user.is_active = False
+    user.token_version += 1
     db.commit()
     db.refresh(user)
     return user
@@ -66,6 +67,17 @@ def activate_user(db: Session, user_id: int) -> User:
     return user
 
 
+def revoke_user_sessions(db: Session, user_id: int) -> User:
+    """Kullanicinin tum cihazlardaki acik oturumlarini aninda sonlandirir."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFoundError(f"Kullanıcı bulunamadı: {user_id}")
+    user.token_version += 1
+    db.commit()
+    db.refresh(user)
+    return user
+
+
 def change_own_password(db: Session, user: User, current_password: str, new_password: str) -> bool:
     """Mevcut sifre eslesmezse False doner (router 400'e cevirir) - login'deki
     authenticate_user ile ayni desen: gecersizlik burada degil router'da HTTP
@@ -73,6 +85,7 @@ def change_own_password(db: Session, user: User, current_password: str, new_pass
     if not verify_password(current_password, user.password_hash):
         return False
     user.password_hash = hash_password(new_password)
+    user.token_version += 1
     db.commit()
     return True
 
@@ -84,6 +97,7 @@ def reset_user_password(db: Session, user_id: int, new_password: str) -> User:
     if user is None:
         raise NotFoundError(f"Kullanıcı bulunamadı: {user_id}")
     user.password_hash = hash_password(new_password)
+    user.token_version += 1
     db.commit()
     db.refresh(user)
     return user

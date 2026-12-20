@@ -147,6 +147,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/users/{user_id}/revoke-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke User Sessions */
+        post: operations["revoke_user_sessions_auth_users__user_id__revoke_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit-logs": {
         parameters: {
             query?: never;
@@ -2052,6 +2069,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/expenses/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Lookup */
+        get: operations["list_lookup_expenses_categories_get"];
+        put?: never;
+        /** Create Lookup */
+        post: operations["create_lookup_expenses_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/categories/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lookup */
+        get: operations["get_lookup_expenses_categories__item_id__get"];
+        /** Update Lookup */
+        put: operations["update_lookup_expenses_categories__item_id__put"];
+        post?: never;
+        /** Delete Lookup */
+        delete: operations["delete_lookup_expenses_categories__item_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List General Expenses */
+        get: operations["list_general_expenses_expenses_get"];
+        put?: never;
+        /** Create General Expense */
+        post: operations["create_general_expense_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get General Expense */
+        get: operations["get_general_expense_expenses__expense_id__get"];
+        /** Update General Expense */
+        put: operations["update_general_expense_expenses__expense_id__put"];
+        post?: never;
+        /** Delete General Expense */
+        delete: operations["delete_general_expense_expenses__expense_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/breeding-candidates": {
         parameters: {
             query?: never;
@@ -2630,6 +2721,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/monthly-expense-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly Expense Summary */
+        get: operations["monthly_expense_summary_reports_monthly_expense_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/monthly-expense-detail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly Expense Detail */
+        get: operations["monthly_expense_detail_reports_monthly_expense_detail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/herd-profit-loss": {
         parameters: {
             query?: never;
@@ -3096,6 +3221,11 @@ export interface components {
             age_remainder_days?: number | null;
             /** Is Locked */
             is_locked: boolean;
+            /**
+             * Is Registered Sire
+             * @default false
+             */
+            is_registered_sire: boolean;
             /**
              * Created At
              * Format: date-time
@@ -3764,6 +3894,67 @@ export interface components {
             /** Stock Value Try */
             stock_value_try?: string | null;
         };
+        /** GeneralExpenseCreate */
+        GeneralExpenseCreate: {
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Category Id */
+            category_id: number;
+            /** Amount */
+            amount: number | string;
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * GeneralExpenseDetailRead
+         * @description Aylık Harcama Raporu'nun detay listesi - list_monthly_expense_detail
+         *     ile aynı tarih aralığındaki GeneralExpense kayıtlarını, kategori adı
+         *     çözümlenmiş olarak döner.
+         */
+        GeneralExpenseDetailRead: {
+            /** Id */
+            id: number;
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Category Name */
+            category_name: string;
+            /** Amount */
+            amount: string;
+            /** Note */
+            note?: string | null;
+        };
+        /** GeneralExpenseRead */
+        GeneralExpenseRead: {
+            /**
+             * Expense Date
+             * Format: date
+             */
+            expense_date: string;
+            /** Category Id */
+            category_id: number;
+            /** Amount */
+            amount: string;
+            /** Note */
+            note?: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * GeneticCompositionRead
          * @description bkz. reports/service.py list_genetic_composition. composition_text,
@@ -4116,6 +4307,10 @@ export interface components {
             health_cost_try: string;
             /** Health Cost Usd */
             health_cost_usd: string;
+            /** General Expense Try */
+            general_expense_try: string;
+            /** General Expense Usd */
+            general_expense_usd: string;
             /** Net Result Try */
             net_result_try: string;
             /** Net Result Usd */
@@ -4389,6 +4584,8 @@ export interface components {
         PdfTableRequest: {
             /** Title */
             title: string;
+            /** Period */
+            period?: string | null;
             /** Description */
             description?: string | null;
             /**
@@ -4439,6 +4636,11 @@ export interface components {
              * @default false
              */
             is_external: boolean;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
             mother?: components["schemas"]["PedigreeNodeRead"] | null;
             father?: components["schemas"]["PedigreeNodeRead"] | null;
         };
@@ -4865,7 +5067,7 @@ export interface components {
             /** Registry No */
             registry_no?: string | null;
             /** Name */
-            name: string;
+            name?: string | null;
             /** Breed Id */
             breed_id: number;
             /** Animal Id */
@@ -4875,6 +5077,11 @@ export interface components {
              * @default true
              */
             is_external: boolean;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
             /** Known Sire Registry No */
             known_sire_registry_no?: string | null;
             /** Known Sire Name */
@@ -4916,7 +5123,7 @@ export interface components {
             /** Registry No */
             registry_no?: string | null;
             /** Name */
-            name: string;
+            name?: string | null;
             /** Breed Id */
             breed_id: number;
             /** Animal Id */
@@ -4926,6 +5133,11 @@ export interface components {
              * @default true
              */
             is_external: boolean;
+            /**
+             * Is Placeholder
+             * @default false
+             */
+            is_placeholder: boolean;
             /** Known Sire Registry No */
             known_sire_registry_no?: string | null;
             /** Known Sire Name */
@@ -4938,6 +5150,8 @@ export interface components {
             note?: string | null;
             /** Id */
             id: number;
+            /** Display Name */
+            display_name: string;
             /**
              * Created At
              * Format: date-time
@@ -5121,6 +5335,12 @@ export interface components {
             gender_name: string;
             /** Breed Name */
             breed_name?: string | null;
+            /** Birth Type Name */
+            birth_type_name?: string | null;
+            /** Status Name */
+            status_name?: string | null;
+            /** Entry Value */
+            entry_value?: string | null;
             /** Birth Date */
             birth_date?: string | null;
             /** Age Months */
@@ -5393,6 +5613,37 @@ export interface operations {
                 "application/json": components["schemas"]["ResetPasswordRequest"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_user_sessions_auth_users__user_id__revoke_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -12823,6 +13074,313 @@ export interface operations {
             };
         };
     };
+    list_lookup_expenses_categories_get: {
+        parameters: {
+            query?: {
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_lookup_expenses_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_lookup_expenses_categories__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_lookup_expenses_categories__item_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LookupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LookupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_lookup_expenses_categories__item_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_general_expenses_expenses_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralExpenseRead"][];
+                };
+            };
+        };
+    };
+    create_general_expense_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralExpenseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralExpenseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_general_expense_expenses__expense_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralExpenseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_general_expense_expenses__expense_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GeneralExpenseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralExpenseRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_general_expense_expenses__expense_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     breeding_candidates_reports_breeding_candidates_get: {
         parameters: {
             query?: never;
@@ -13749,6 +14307,70 @@ export interface operations {
             };
         };
     };
+    monthly_expense_summary_reports_monthly_expense_summary_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HerdCostSummaryRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    monthly_expense_detail_reports_monthly_expense_detail_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GeneralExpenseDetailRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     herd_profit_loss_reports_herd_profit_loss_get: {
         parameters: {
             query: {
@@ -14062,7 +14684,9 @@ export interface operations {
     fx_warm_cache_fx_warm_cache_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Cron-Secret"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -14077,6 +14701,15 @@ export interface operations {
                     "application/json": {
                         [key: string]: number;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

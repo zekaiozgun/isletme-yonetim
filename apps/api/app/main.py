@@ -1,5 +1,7 @@
+import secrets
+
 import sentry_sdk
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
@@ -115,11 +117,15 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
-# /health gibi girissiz - gunluk GitHub Actions is akisi (fx-rate-warmup.yml)
-# tarafindan tetiklenir. Kur onbellegini isitir (bkz. fx/service.py
-# warm_cache) - Suru Kar/Zarar gibi raporlarin ilk calistirmada onlarca
-# tarih icin CANLI TCMB istegi atip zaman asimina ugramasini onlemenin
-# kalici cozumunun bir parcasi (raporlar artik SADECE onbellegi okur).
+# Gunluk GitHub Actions is akisi (fx-rate-warmup.yml) tarafindan tetiklenir.
+# FX_WARM_CACHE_SECRET ortam degiskeni tanimliysa X-Cron-Secret basligi
+# zorunlu tutulur; tanimli degilse geriye uyumlu olarak acik calisir.
 @app.get("/fx/warm-cache")
-def fx_warm_cache(db: Session = Depends(get_db)) -> dict[str, float | int]:
+def fx_warm_cache(
+    db: Session = Depends(get_db),
+    x_cron_secret: str | None = Header(default=None, alias="X-Cron-Secret"),
+) -> dict[str, float | int]:
+    expected = get_settings().fx_warm_cache_secret
+    if expected and not secrets.compare_digest(x_cron_secret or "", expected):
+        raise HTTPException(status_code=403, detail="Geçersiz veya eksik cron anahtarı.")
     return fx_service.warm_cache(db)

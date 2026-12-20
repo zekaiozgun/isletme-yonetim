@@ -22,6 +22,13 @@ interface UnitOption {
 interface ScopeOption {
   id: number;
   name: string;
+  code?: string;
+}
+
+export interface ActiveRationTemplate {
+  startDate: string;
+  note: string;
+  items: { feedItemId: string; dailyQuantityPerAnimal: string; unitId: string; scopeId: string }[];
 }
 
 interface ItemRow {
@@ -34,6 +41,16 @@ interface ItemRow {
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+function formatIsoDateTr(iso: string): string {
+  const parts = iso.split('-');
+  if (parts.length === 3) return `${parts[2]}.${parts[1]}.${parts[0]}`;
+  return iso;
+}
+
+function formatQty(value: number): string {
+  return value.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
 }
 
 function emptyRow(key: number, defaultUnitId: string, defaultScopeId: string): ItemRow {
@@ -54,6 +71,8 @@ export function RationForm({
   scopes,
   rationId,
   initial,
+  activeRationsByPen,
+  penCounts,
 }: {
   pens: PenOption[];
   feedItems: FeedItemOption[];
@@ -63,6 +82,10 @@ export function RationForm({
    * updatePenRationAction çağrılır) - bkz. app/(app)/pen-rations/[id]/edit. */
   rationId?: number;
   initial?: RationFormInitial;
+  /** Padok ID -> aktif rasyon (yeni rasyonda tek tuşla kopyalamak için). */
+  activeRationsByPen?: Record<number, ActiveRationTemplate>;
+  /** Padok ID -> güncel hayvan sayısı (anlık mikser toplamı önizlemesi için). */
+  penCounts?: Record<number, number>;
 }) {
   const router = useRouter();
   const defaultUnitId = units[0] ? String(units[0].id) : '';
@@ -76,8 +99,38 @@ export function RationForm({
       : [emptyRow(0, defaultUnitId, defaultScopeId)]
   );
   const [nextKey, setNextKey] = useState(rows.length);
+  const [copiedNotice, setCopiedNotice] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const selectedPenNum = penId ? Number(penId) : null;
+  const activeTemplate = !rationId && selectedPenNum !== null ? activeRationsByPen?.[selectedPenNum] : undefined;
+  const penAnimalCount = selectedPenNum !== null ? penCounts?.[selectedPenNum] : undefined;
+
+  function handlePenChange(nextPenId: string) {
+    setPenId(nextPenId);
+    setCopiedNotice(false);
+  }
+
+  function handleCopyActiveRation() {
+    if (!activeTemplate || activeTemplate.items.length === 0) return;
+    const baseKey = nextKey;
+    setRows(
+      activeTemplate.items.map((item, idx) => ({
+        key: baseKey + idx,
+        feedItemId: item.feedItemId,
+        dailyQuantityPerAnimal: item.dailyQuantityPerAnimal,
+        unitId: item.unitId,
+        scopeId: item.scopeId,
+      }))
+    );
+    setNextKey(baseKey + activeTemplate.items.length);
+    if (!note && activeTemplate.note) {
+      setNote(activeTemplate.note);
+    }
+    setCopiedNotice(true);
+    setError(null);
+  }
 
   function updateRow(key: number, patch: Partial<ItemRow>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -144,6 +197,39 @@ export function RationForm({
   const fieldClass =
     'min-h-[44px] w-full rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:py-1.5 sm:text-sm';
 
+  const feedItemMap = new Map(feedItems.map((f) => [String(f.id), f.name]));
+  const unitMap = new Map(units.map((u) => [String(u.id), u.name]));
+  const scopeMap = new Map(scopes.map((s) => [String(s.id), s]));
+
+  const mixerLines = rows
+    .map((row) => {
+      const qty = Number(row.dailyQuantityPerAnimal);
+      if (!row.feedItemId || Number.isNaN(qty) || qty <= 0) return null;
+      const scope = scopeMap.get(row.scopeId);
+      const isAllScope = !scope?.code || scope.code === 'TUMU';
+      const unitName = unitMap.get(row.unitId) ?? '';
+      return {
+        key: row.key,
+        feedName: feedItemMap.get(row.feedItemId) ?? 'Yem',
+        qtyPerAnimal: qty,
+        unitName,
+        scopeName: scope?.name ?? '',
+        isAllScope,
+        totalForPen: isAllScope && penAnimalCount !== undefined ? qty * penAnimalCount : null,
+      };
+    })
+    .filter((line): line is NonNullable<typeof line> => line !== null);
+
+  const mixerTotalsByUnit = new Map<string, number>();
+  let hasSubsetScope = false;
+  for (const line of mixerLines) {
+    if (line.totalForPen !== null) {
+      mixerTotalsByUnit.set(line.unitName, (mixerTotalsByUnit.get(line.unitName) ?? 0) + line.totalForPen);
+    } else if (!line.isAllScope) {
+      hasSubsetScope = true;
+    }
+  }
+
   return (
     <div className="max-w-2xl space-y-4">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -151,7 +237,7 @@ export function RationForm({
           <label className="mb-1 block text-sm font-medium text-slate-700">
             Padok <span className="text-red-500">*</span>
           </label>
-          <select value={penId} onChange={(e) => setPenId(e.target.value)} className={fieldClass}>
+          <select value={penId} onChange={(e) => handlePenChange(e.target.value)} className={fieldClass}>
             <option value="" disabled>
               Seçiniz...
             </option>
@@ -169,6 +255,29 @@ export function RationForm({
           <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={fieldClass} />
         </div>
       </div>
+
+      {activeTemplate && (
+        <div className="flex flex-col gap-2.5 rounded-lg border border-sky-200 bg-sky-50/70 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="text-sm text-sky-900">
+            <div className="font-medium">
+              Bu padokta aktif bir rasyon var ({activeTemplate.items.length} kalem, başlangıç:{' '}
+              {formatIsoDateTr(activeTemplate.startDate)}).
+            </div>
+            <div className="text-xs text-sky-700">
+              {copiedNotice
+                ? 'Mevcut rasyon kalemleri yüklendi — sadece değişen miktarları düzenleyip kaydedebilirsiniz.'
+                : 'Baştan yazmak yerine mevcut kalemleri tek dokunuşla kopyalayabilirsiniz.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={handleCopyActiveRation}
+            className="min-h-[40px] shrink-0 rounded-md border border-sky-300 bg-white px-3 py-1.5 text-sm font-medium text-sky-800 hover:bg-sky-100 sm:min-h-0"
+          >
+            Mevcut Rasyonu Kopyala
+          </button>
+        </div>
+      )}
 
       <div>
         <label className="mb-1 block text-sm font-medium text-slate-700">Not</label>
@@ -254,6 +363,60 @@ export function RationForm({
           + Kalem Ekle
         </button>
       </div>
+
+      {selectedPenNum !== null && penAnimalCount !== undefined && mixerLines.length > 0 && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="font-semibold text-emerald-950">Anlık Günlük Mikser Özeti</span>
+            <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+              Padokta {penAnimalCount} hayvan
+            </span>
+          </div>
+          {penAnimalCount === 0 ? (
+            <p className="text-xs text-emerald-800">
+              Bu padokta şu an aktif hayvan görünmüyor; hayvan taşındığında mikser toplamı otomatik hesaplanır.
+            </p>
+          ) : (
+            <>
+              <ul className="space-y-1 text-xs text-emerald-900">
+                {mixerLines.map((line) => (
+                  <li key={line.key} className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-medium">{line.feedName}</span>
+                    {line.totalForPen !== null ? (
+                      <span className="tabular-nums">
+                        {formatQty(line.qtyPerAnimal)} × {penAnimalCount} ={' '}
+                        <strong>
+                          {formatQty(line.totalForPen)} {line.unitName}
+                        </strong>
+                      </span>
+                    ) : (
+                      <span className="text-emerald-700">
+                        hayvan başı {formatQty(line.qtyPerAnimal)} {line.unitName} ({line.scopeName})
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {mixerTotalsByUnit.size > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-baseline justify-between gap-2 border-t border-emerald-200 pt-2 text-sm font-semibold text-emerald-950">
+                  <span>Günlük Toplam Karışım</span>
+                  <span className="tabular-nums">
+                    {Array.from(mixerTotalsByUnit.entries())
+                      .map(([unitName, total]) => `${formatQty(total)} ${unitName}`)
+                      .join(' + ')}
+                  </span>
+                </div>
+              )}
+              {hasSubsetScope && (
+                <p className="mt-1.5 text-[11px] text-emerald-700">
+                  * Yalnızca buzağı veya yetişkin grubuna ayrılan kalemler genel toplama dahil edilmez; yaş grubu
+                  sayısına göre ayrıca hesaplanır.
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {error && <div className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</div>}
 

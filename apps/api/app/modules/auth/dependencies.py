@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.modules.auth import service
 from app.modules.auth.models import User
-from app.modules.auth.security import decode_access_token
+from app.modules.auth.security import decode_token_claims
 
 
 def extract_bearer_token(request: Request) -> str | None:
@@ -19,13 +19,16 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if token is None:
         raise HTTPException(status_code=401, detail="Giriş yapmanız gerekiyor.")
 
-    user_id = decode_access_token(token)
-    if user_id is None:
+    claims = decode_token_claims(token)
+    if claims is None:
         raise HTTPException(status_code=401, detail="Oturum geçersiz veya süresi dolmuş, tekrar giriş yapın.")
 
+    user_id, token_version = claims
     user = service.get_user_by_id(db, user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Kullanıcı bulunamadı veya devre dışı bırakılmış.")
+    if user.token_version != token_version:
+        raise HTTPException(status_code=401, detail="Oturumunuz sonlandırılmış, lütfen tekrar giriş yapın.")
 
     return user
 

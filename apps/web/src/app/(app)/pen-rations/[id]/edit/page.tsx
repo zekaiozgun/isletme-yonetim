@@ -13,12 +13,13 @@ const RATION_RELATED_LOOKUPS = ['feed-items', 'feed-units']
 export default async function EditPenRationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const [ration, pens, feedItems, units, scopes] = await Promise.all([
+  const [ration, pens, feedItems, units, scopes, occupancy] = await Promise.all([
     apiGetSafe<ApiRecord | null>(`/feed/rations/${id}`, null),
     apiGetSafe<ApiRecord[]>('/pens', []),
     apiGetSafe<ApiRecord[]>('/feed/items', []),
     apiGetSafe<ApiRecord[]>('/feed/units', []),
     apiGetSafe<ApiRecord[]>('/feed/ration-item-scopes', []),
+    apiGetSafe<ApiRecord[]>('/reports/pen-occupancy', []),
   ]);
   if (!ration) notFound();
 
@@ -29,7 +30,16 @@ export default async function EditPenRationPage({ params }: { params: Promise<{ 
     .map((f) => ({ id: Number(f.id), name: String(f.name) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'tr-TR'));
   const unitOptions = units.map((u) => ({ id: Number(u.id), name: String(u.name) }));
-  const scopeOptions = scopes.map((s) => ({ id: Number(s.id), name: String(s.name) }));
+  const scopeOptions = scopes.map((s) => ({
+    id: Number(s.id),
+    name: String(s.name),
+    code: s.code ? String(s.code) : undefined,
+  }));
+
+  const penCounts: Record<number, number> = {};
+  for (const row of occupancy) {
+    penCounts[Number(row.pen_id)] = Number(row.current_count ?? 0);
+  }
 
   const items = Array.isArray(ration.items) ? (ration.items as ApiRecord[]) : [];
   const initial: RationFormInitial = {
@@ -64,6 +74,7 @@ export default async function EditPenRationPage({ params }: { params: Promise<{ 
         scopes={scopeOptions}
         rationId={Number(id)}
         initial={initial}
+        penCounts={penCounts}
       />
     </div>
   );

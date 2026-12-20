@@ -126,7 +126,10 @@ export async function changePasswordAction(_prevState: LoginFormState, formData:
     return { error: result.error };
   }
 
-  redirect('/');
+  // Sifre degisikligi tum acik oturumlari sonlandirdigi icin cerezi temizleyip giris ekranina yonlendir.
+  const cookieStore = await cookies();
+  cookieStore.delete({ name: AUTH_COOKIE_NAME, path: '/' });
+  redirect('/login');
 }
 
 /** YONETICI'nin baska bir kullanicinin sifresini (mevcut sifreyi bilmeden) sifirlamasi. */
@@ -142,6 +145,21 @@ export async function resetUserPasswordAction(
   }
 
   const result = await apiPost<{ id: number }>(`/auth/users/${userId}/reset-password`, { new_password: newPassword });
+  if (result.error !== undefined) {
+    return { error: result.error };
+  }
+
+  revalidatePath('/users');
+  redirect('/users');
+}
+
+/** YONETICI'nin bir kullanicinin tum cihazlardaki acik oturumlarini aninda kapatmasi. */
+export async function revokeUserSessionsAction(
+  userId: number,
+  _prevState: LoginFormState,
+  _formData: FormData
+): Promise<LoginFormState> {
+  const result = await apiPost<{ id: number }>(`/auth/users/${userId}/revoke-sessions`, {});
   if (result.error !== undefined) {
     return { error: result.error };
   }
