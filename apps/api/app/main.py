@@ -1,3 +1,4 @@
+import logging
 import secrets
 
 import sentry_sdk
@@ -37,10 +38,15 @@ settings = get_settings()
 # tarafi/genel kodlara gomulmesini onerir - sadece olay GONDERMEK icin
 # kullanilir, okuma yetkisi vermez), bu yuzden dogrudan koda yazilmasi
 # guvenlik riski olusturmaz.
-sentry_sdk.init(
-    dsn="https://e12046afa4a95f169bc2b88b0a406b19@o4511835793915904.ingest.de.sentry.io/4511835813249104",
-    send_default_pii=False,
-)
+# Hata izleme SDK'sindaki olasi bir uyumsuzluk ana uygulamayi asla
+# cokertmemeli; baslatma hatasi yakalanip loglanir.
+try:
+    sentry_sdk.init(
+        dsn="https://e12046afa4a95f169bc2b88b0a406b19@o4511835793915904.ingest.de.sentry.io/4511835813249104",
+        send_default_pii=False,
+    )
+except Exception:
+    logging.getLogger(__name__).warning("Sentry baslatilamadi, uygulama Sentry olmadan devam ediyor", exc_info=True)
 
 app = FastAPI(title="İşletme Yönetim API")
 
