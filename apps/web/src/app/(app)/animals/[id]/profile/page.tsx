@@ -170,6 +170,13 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
   const entrySourceName = findName(entrySources, animal.entry_source_id) ?? '—';
 
   const penMap = new Map(pens.map((p) => [String(p.id), `${String(p.code)} - ${String(p.name)}`]));
+  const currentPenAssignment =
+    penAssignments
+      .filter((a) => !a.removed_date)
+      .sort((a, b) => String(b.assigned_date).localeCompare(String(a.assigned_date)))[0] ?? null;
+  const currentPenName = currentPenAssignment
+    ? (penMap.get(String(currentPenAssignment.pen_id)) ?? `#${String(currentPenAssignment.pen_id)}`)
+    : null;
 
   const isActiveStatus = statusName === 'Aktif';
   const isDeadStatus = statusName === 'Öldü';
@@ -364,7 +371,7 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
           ← Hayvanlar
         </Link>
       </div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold text-slate-900">
           {String(animal.tag_number)}
           {animal.name ? ` — ${String(animal.name)}` : ''}
@@ -380,23 +387,44 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
         </div>
       </div>
 
-      <div className={`mb-4 rounded-lg border-2 px-4 py-3 ${statusBannerTone}`}>
-        <p className="text-lg font-bold tracking-wide">{statusName.toLocaleUpperCase('tr-TR')}</p>
-        {statusBannerDetail && <p className="text-sm">{statusBannerDetail}</p>}
-        {deathNote && (
-          <p className="mt-1.5 border-t border-current/20 pt-1.5 text-sm">
-            <span className="font-semibold">Ölüm notu:</span> {deathNote}
-          </p>
-        )}
-        {saleNote && (
-          <p className="mt-1.5 border-t border-current/20 pt-1.5 text-sm">
-            <span className="font-semibold">{saleTypeName ?? 'Satış'} notu:</span> {saleNote}
-          </p>
+      {!isActiveStatus && (
+        <div className={`mb-4 rounded-lg border-2 px-4 py-3 ${statusBannerTone}`}>
+          <p className="text-lg font-bold tracking-wide">{statusName.toLocaleUpperCase('tr-TR')}</p>
+          {statusBannerDetail && <p className="text-sm">{statusBannerDetail}</p>}
+          {deathNote && (
+            <p className="mt-1.5 border-t border-current/20 pt-1.5 text-sm">
+              <span className="font-semibold">Ölüm notu:</span> {deathNote}
+            </p>
+          )}
+          {saleNote && (
+            <p className="mt-1.5 border-t border-current/20 pt-1.5 text-sm">
+              <span className="font-semibold">{saleTypeName ?? 'Satış'} notu:</span> {saleNote}
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {isActiveStatus && <Chip tone="success">{statusName}</Chip>}
+        <Chip>{genderName}</Chip>
+        <Chip>{breedName}</Chip>
+        <Chip>{formatAgeMixed(animal.age_months, animal)}</Chip>
+        {currentPenName && <Chip tone="info">Padok: {currentPenName}</Chip>}
+        {lastWeight && (
+          <Chip tone="info">
+            Son tartım: {formatNumberTR(lastWeight.value, Number.isInteger(lastWeight.value) ? 0 : 1)} kg ({formatDateDMY(lastWeight.date)})
+          </Chip>
         )}
       </div>
+      <p className="mb-4 text-xs text-slate-400">
+        Doğum {animal.birth_date ? formatDateDMY(animal.birth_date) : '—'}
+        {' · '}Giriş {formatDateDMY(animal.entry_date)}
+        {' · '}
+        {entrySourceName}
+      </p>
 
       {isActiveStatus && (
-        <div className="mb-4 flex flex-wrap gap-2 print:hidden">
+        <div className="mb-5 flex flex-wrap gap-2 print:hidden">
           <Link
             href={`/health-events/new?animal_id=${id}`}
             className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 shadow-2xs hover:bg-slate-50 active:bg-slate-100"
@@ -434,81 +462,8 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
         </div>
       )}
 
-      <div className="mb-2 flex flex-wrap gap-1.5">
-        <Chip>{genderName}</Chip>
-        <Chip>{breedName}</Chip>
-        <Chip tone={isActiveStatus ? 'success' : 'neutral'}>{statusName}</Chip>
-        <Chip>{formatAgeMixed(animal.age_months, animal)}</Chip>
-      </div>
-      <p className="mb-5 text-xs text-slate-400">
-        Doğum {animal.birth_date ? formatDateDMY(animal.birth_date) : '—'}
-        {' · '}Giriş {formatDateDMY(animal.entry_date)}
-        {' · '}
-        {entrySourceName}
-      </p>
-
-      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="rounded-lg border border-slate-200 p-3.5">
-          <p className="mb-0.5 text-xs font-medium text-slate-500">Edinme Değeri</p>
-          <p className="text-lg font-semibold text-slate-900">
-            {valuation && valuation.entry_value_try !== null && valuation.entry_value_try !== undefined
-              ? formatCurrencyTRY(valuation.entry_value_try)
-              : '—'}
-          </p>
-          <p className="mt-0.5 text-xs text-slate-400">
-            {valuation && valuation.entry_value_usd !== null && valuation.entry_value_usd !== undefined
-              ? `≈ ${formatUsdValue(valuation.entry_value_usd)} · `
-              : ''}
-            {animal.entry_date ? `${formatDateDMY(animal.entry_date)} kuru` : ''}
-          </p>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
-          <div className="flex items-baseline justify-between">
-            <p className="mb-0.5 text-xs font-medium text-slate-500">Güncel Tahmini Değer</p>
-            {deltaPercent !== null && (
-              <span className={`text-xs font-semibold ${deltaPercent < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                {deltaPercent > 0 ? '+' : deltaPercent < 0 ? '-' : ''}%{formatNumberTR(Math.abs(deltaPercent), 1)}
-              </span>
-            )}
-          </div>
-          <p className="text-lg font-semibold text-slate-900">{valuation ? formatCurrencyTRY(valuation.current_value_try) : '—'}</p>
-          <p className="mt-0.5 text-xs text-slate-400">
-            {valuation ? `≈ ${formatUsdValue(valuation.current_value_usd)} · ` : ''}
-            {valuation
-              ? `${formatValuationStatus(valuation.current_value_status_code)} · ${formatSourceCode(valuation.current_value_source_code)}`
-              : ''}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="flex flex-col gap-6">
-          <Section title="Soy Kütüğü">
-            {pedigreeRows.length > 1 && (
-              <div className="mb-3 flex justify-end print:hidden">
-                <PdfExportButton
-                  title={`${String(animal.tag_number)} — Soy Kütüğü Belgesi`}
-                  columns={[
-                    { label: 'Nesil', width: 'narrow' },
-                    { label: 'İlişki', width: 'narrow' },
-                    { label: 'Küpe No / Kimlik', width: 'narrow' },
-                    { label: 'Ad', width: 'narrow' },
-                    { label: 'Irk', width: 'narrow' },
-                  ]}
-                  rows={pedigreeRows.map((r) => [
-                    String(r.generation),
-                    r.relation,
-                    r.tagNumber,
-                    r.name,
-                    r.breedName,
-                  ])}
-                  filename={`${String(animal.tag_number)}-soy-kutugu.pdf`}
-                />
-              </div>
-            )}
-            <PedigreeTree node={pedigree} />
-          </Section>
-
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="flex flex-col gap-5">
           {(offspringAsMother.length > 0 || offspringAsSire.length > 0 || genderName === 'Dişi' || selfAsSire) && (
             <Section title={`Yavrular (${offspringList.length})`}>
               {offspringList.length === 0 ? (
@@ -615,28 +570,30 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
             </Section>
           )}
 
-          <Section title="Padok Geçmişi">
-            {penAssignments.length === 0 ? (
-              <p className="text-sm text-slate-500">Padok kaydı yok.</p>
+          <Section title="Sağlık Geçmişi">
+            {healthEvents.length === 0 ? (
+              <p className="text-sm text-slate-500">Sağlık olayı kaydı yok.</p>
             ) : (
               <div className="overflow-x-auto rounded border border-slate-200">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Padok</th>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Başlangıç</th>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Bitiş</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Tarih</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Olay Tipi</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Hastalık/Tanı</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">İlaçlar</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {penAssignments
+                    {healthEvents
                       .slice()
-                      .sort((a, b) => String(b.assigned_date).localeCompare(String(a.assigned_date)))
-                      .map((a) => (
-                        <tr key={String(a.id)}>
-                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{penMap.get(String(a.pen_id)) ?? `#${String(a.pen_id)}`}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{formatDateDMY(a.assigned_date)}</td>
-                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{a.removed_date ? formatDateDMY(a.removed_date) : 'Halen'}</td>
+                      .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)))
+                      .map((h) => (
+                        <tr key={String(h.id)}>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{formatDateDMY(h.event_date)}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{findName(healthEventTypes, h.event_type_id) ?? '—'}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{findName(diseases, h.disease_id) ?? '—'}</td>
+                          <td className="px-3 py-2 text-slate-700">{formatMedicationsText(h.medications)}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -646,7 +603,7 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
           </Section>
         </div>
 
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-5">
           <Section title="Kilo Trend Grafiği">
             {weightPoints.length >= 2 ? (
               <>
@@ -672,45 +629,30 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
             )}
           </Section>
 
-          <Section title="Sağlık Geçmişi">
-            {healthEvents.length === 0 ? (
-              <p className="text-sm text-slate-500">Sağlık olayı kaydı yok.</p>
+          <Section title="Padok Geçmişi">
+            {penAssignments.length === 0 ? (
+              <p className="text-sm text-slate-500">Padok kaydı yok.</p>
             ) : (
               <div className="overflow-x-auto rounded border border-slate-200">
                 <table className="w-full text-sm">
                   <thead className="bg-slate-50">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Tarih</th>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Olay Tipi</th>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">Hastalık/Tanı</th>
-                      <th className="px-3 py-2 text-left font-medium text-slate-600">İlaçlar</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Padok</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Başlangıç</th>
+                      <th className="px-3 py-2 text-left font-medium text-slate-600">Bitiş</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {healthEvents
+                    {penAssignments
                       .slice()
-                      .sort((a, b) => String(b.event_date).localeCompare(String(a.event_date)))
-                      .map((h) => {
-                        const meds = Array.isArray(h.medications) ? (h.medications as ApiRecord[]) : [];
-                        const medsText =
-                          meds.length === 0
-                            ? '—'
-                            : meds
-                                .map((m) =>
-                                  m.dosage_amount !== null && m.dosage_amount !== undefined
-                                    ? `${String(m.medication_name)} (${String(m.dosage_amount)}${m.dosage_unit_name ? ' ' + String(m.dosage_unit_name) : ''})`
-                                    : String(m.medication_name)
-                                )
-                                .join(', ');
-                        return (
-                          <tr key={String(h.id)}>
-                            <td className="whitespace-nowrap px-3 py-2 text-slate-700">{formatDateDMY(h.event_date)}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-slate-700">{findName(healthEventTypes, h.event_type_id) ?? '—'}</td>
-                            <td className="whitespace-nowrap px-3 py-2 text-slate-700">{findName(diseases, h.disease_id) ?? '—'}</td>
-                            <td className="px-3 py-2 text-slate-700">{medsText}</td>
-                          </tr>
-                        );
-                      })}
+                      .sort((a, b) => String(b.assigned_date).localeCompare(String(a.assigned_date)))
+                      .map((a) => (
+                        <tr key={String(a.id)}>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{penMap.get(String(a.pen_id)) ?? `#${String(a.pen_id)}`}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{formatDateDMY(a.assigned_date)}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-slate-700">{a.removed_date ? formatDateDMY(a.removed_date) : 'Halen'}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </div>
@@ -750,18 +692,90 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
           </Section>
         </div>
       </div>
+
+      <div className="mt-5">
+        <Section title="Soy Kütüğü">
+          {pedigreeRows.length > 1 && (
+            <div className="mb-3 flex justify-end print:hidden">
+              <PdfExportButton
+                title={`${String(animal.tag_number)} — Soy Kütüğü Belgesi`}
+                columns={[
+                  { label: 'Nesil', width: 'narrow' },
+                  { label: 'İlişki', width: 'narrow' },
+                  { label: 'Küpe No / Kimlik', width: 'narrow' },
+                  { label: 'Ad', width: 'narrow' },
+                  { label: 'Irk', width: 'narrow' },
+                ]}
+                rows={pedigreeRows.map((r) => [
+                  String(r.generation),
+                  r.relation,
+                  r.tagNumber,
+                  r.name,
+                  r.breedName,
+                ])}
+                filename={`${String(animal.tag_number)}-soy-kutugu.pdf`}
+              />
+            </div>
+          )}
+          <PedigreeTree node={pedigree} />
+        </Section>
+      </div>
+
+      <div className="mt-5 rounded border border-slate-200/80 bg-slate-50/50 px-4 py-3">
+        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-400">Değerleme Özeti</p>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <p className="text-xs text-slate-500">Edinme Değeri</p>
+            <p className="text-sm font-semibold text-slate-700">
+              {valuation && valuation.entry_value_try !== null && valuation.entry_value_try !== undefined
+                ? formatCurrencyTRY(valuation.entry_value_try)
+                : '—'}
+            </p>
+            <p className="text-xs text-slate-400">
+              {valuation && valuation.entry_value_usd !== null && valuation.entry_value_usd !== undefined
+                ? `≈ ${formatUsdValue(valuation.entry_value_usd)} · `
+                : ''}
+              {animal.entry_date ? `${formatDateDMY(animal.entry_date)} kuru` : ''}
+            </p>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <p className="text-xs text-slate-500">Güncel Tahmini Değer</p>
+              {deltaPercent !== null && (
+                <span className={`text-xs font-medium ${deltaPercent < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                  {deltaPercent > 0 ? '+' : deltaPercent < 0 ? '-' : ''}%{formatNumberTR(Math.abs(deltaPercent), 1)}
+                </span>
+              )}
+            </div>
+            <p className="text-sm font-semibold text-slate-700">
+              {valuation ? formatCurrencyTRY(valuation.current_value_try) : '—'}
+            </p>
+            <p className="text-xs text-slate-400">
+              {valuation ? `≈ ${formatUsdValue(valuation.current_value_usd)} · ` : ''}
+              {valuation
+                ? `${formatValuationStatus(valuation.current_value_status_code)} · ${formatSourceCode(valuation.current_value_source_code)}`
+                : ''}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
-function Chip({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'success' }) {
-  const toneClass = tone === 'success' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700';
+function Chip({ children, tone = 'neutral' }: { children: React.ReactNode; tone?: 'neutral' | 'success' | 'info' }) {
+  const toneClass =
+    tone === 'success'
+      ? 'bg-emerald-50 text-emerald-700'
+      : tone === 'info'
+        ? 'bg-sky-50 text-sky-800'
+        : 'bg-slate-100 text-slate-700';
   return <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${toneClass}`}>{children}</span>;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="mb-6 rounded border border-slate-200 p-4">
+    <div className="rounded border border-slate-200 p-4">
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
       {children}
     </div>
