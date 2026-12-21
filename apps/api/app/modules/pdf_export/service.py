@@ -41,22 +41,24 @@ from app.modules.pdf_export.schemas import (
 _ISTANBUL = ZoneInfo("Europe/Istanbul")
 
 _BASE_CSS = """
-@page { size: A4; margin: 15mm 12mm; }
 body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 9pt; color: #1e293b; }
 div.header-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 h1 { font-size: 14pt; margin: 0; color: #0f172a; }
 span.generated-at { font-size: 8pt; color: #94a3b8; white-space: nowrap; }
 p.period { font-size: 10pt; font-weight: bold; color: #0f172a; margin: 4px 0 0 0; }
 p.description { font-size: 8pt; color: #64748b; margin: 4px 0 12px 0; }
-table { border-collapse: collapse; }
+table { border-collapse: collapse; max-width: 100%; }
 table.full-width { width: 100%; }
 thead th { background: #f8fafc; text-align: left; font-weight: 600; color: #475569;
-  border-bottom: 1px solid #e2e8f0; padding: 4px 6px; }
-tbody td { border-bottom: 1px solid #f1f5f9; padding: 4px 6px; vertical-align: top; }
+  border-bottom: 1px solid #e2e8f0; padding: 4px 6px; white-space: normal;
+  word-wrap: break-word; overflow-wrap: break-word; line-height: 1.2; }
+tbody td { border-bottom: 1px solid #f1f5f9; padding: 4px 6px; vertical-align: top;
+  word-wrap: break-word; overflow-wrap: break-word; }
 tbody tr.even { background: #f8fafc; }
 tbody tr.highlight td { background: #fffbeb; color: #78350f; font-weight: 600; }
-td.narrow, th.narrow { white-space: nowrap; padding-left: 2px; padding-right: 2px; }
-td.wide, th.wide { word-wrap: break-word; overflow-wrap: break-word; }
+td.narrow { white-space: nowrap; padding-left: 3px; padding-right: 3px; }
+th.narrow { padding-left: 3px; padding-right: 3px; }
+td.wide, th.wide, td.wrap { white-space: normal; word-wrap: break-word; overflow-wrap: break-word; }
 div.summary-boxes { display: flex; gap: 12px; margin: 8px 0 12px 0; }
 div.summary-box { flex: 1; border: 1px solid #cbd5e1; background: #f1f5f9; border-radius: 4px;
   padding: 8px 12px; }
@@ -70,6 +72,14 @@ p.summary-sublabel { font-size: 8pt; color: #94a3b8; margin: 2px 0 0 0; }
 h2.section-title { font-size: 10pt; font-weight: 600; color: #64748b; text-transform: uppercase;
   letter-spacing: 0.03em; margin: 16px 0 6px 0; }
 """
+
+_PORTRAIT_PAGE_CSS = "@page { size: A4; margin: 15mm 12mm; }"
+_LANDSCAPE_PAGE_CSS = "@page { size: A4 landscape; margin: 12mm 10mm; }"
+
+# Bir 'narrow' sutundaki herhangi bir deger bu esigi asarsa (orn. birden fazla
+# ilac veya uzun hastalik/alici adi) nowrap uygulanmaz; aksi halde tek satirlik
+# uzun hucre sagdaki sutunlari A4 sayfa sinirinin disina iter.
+_NARROW_WRAP_CHAR_THRESHOLD = 20
 
 
 def _summary_box_html(box: PdfSummaryBox) -> str:
@@ -91,15 +101,54 @@ def _escape(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
-def _width_class(width: str | None) -> str:
-    return width or ""
+def _column_max_lengths(data: PdfTableRequest) -> list[int]:
+    max_lens = [0] * len(data.columns)
+    for row in data.rows:
+        for i, value in enumerate(row[: len(data.columns)]):
+            length = len(str(value))
+            if length > max_lens[i]:
+                max_lens[i] = length
+    return max_lens
 
 
-def render_table_pdf(data: PdfTableRequest) -> bytes:
-    from weasyprint import HTML  # noqa: PLC0415 - bkz. modul docstring'i
+def _should_use_landscape(data: PdfTableRequest, max_lens: list[int]) -> bool:
+    col_count = len(data.columns)
+    if col_count >= 7:
+        return True
+    wide_count = sum(1 for col in data.columns if col.width == "wide")
+    if wide_count >= 2:
+        return True
+    estimated_row_chars = sum(
+        min(max(max_len, len(col.label)), 32) for col, max_len in zip(data.columns, max_lens, strict=True)
+    )
+    return estimated_row_chars >= 85
+
+
+def _table_density_css(col_count: int) -> str:
+    if col_count >= 12:
+        return "body { font-size: 7.5pt; } thead th, tbody td { padding: 3px 4px; }"
+    if col_count >= 9:
+        return "body { font-size: 8pt; } thead th, tbody td { padding: 3px 5px; }"
+    return ""
+
+
+def _build_table_html(data: PdfTableRequest) -> str:
+    max_lens = _column_max_lengths(data)
+    use_landscape = _should_use_landscape(data, max_lens)
+    page_css = _LANDSCAPE_PAGE_CSS if use_landscape else _PORTRAIT_PAGE_CSS
+    density_css = _table_density_css(len(data.columns))
+
+    effective_cell_classes: list[str] = []
+    for col, max_len in zip(data.columns, max_lens, strict=True):
+        if col.width == "wide":
+            effective_cell_classes.append("wide")
+        elif col.width == "narrow" and max_len <= _NARROW_WRAP_CHAR_THRESHOLD:
+            effective_cell_classes.append("narrow")
+        else:
+            effective_cell_classes.append("wrap")
 
     header_cells = "".join(
-        f'<th class="{_width_class(col.width)}">{_escape(col.label)}</th>' for col in data.columns
+        f'<th class="{col.width or ""}">{_escape(col.label)}</th>' for col in data.columns
     )
 
     highlighted = set(data.highlighted_rows)
@@ -107,8 +156,8 @@ def render_table_pdf(data: PdfTableRequest) -> bytes:
     for index, row in enumerate(data.rows):
         row_classes = ["highlight"] if index in highlighted else (["even"] if index % 2 == 1 else [])
         cells = "".join(
-            f'<td class="{_width_class(col.width)}">{_escape(value)}</td>'
-            for col, value in zip(data.columns, row, strict=False)
+            f'<td class="{cell_cls}">{_escape(value)}</td>'
+            for cell_cls, value in zip(effective_cell_classes, row, strict=False)
         )
         body_rows.append(f'<tr class="{" ".join(row_classes)}">{cells}</tr>')
 
@@ -120,11 +169,12 @@ def render_table_pdf(data: PdfTableRequest) -> bytes:
         else ""
     )
     generated_at = datetime.now(_ISTANBUL).strftime("%d/%m/%Y %H:%M")
-    table_class = "full-width" if any(col.width == "wide" for col in data.columns) else ""
+    has_wrapping_col = any(cls in ("wide", "wrap") for cls in effective_cell_classes)
+    table_class = "full-width" if (use_landscape or has_wrapping_col) else ""
 
-    html_doc = (
-        "<html><head><meta charset=\"utf-8\" />"
-        f"<style>{_BASE_CSS}</style></head><body>"
+    return (
+        '<html><head><meta charset="utf-8" />'
+        f"<style>{page_css}\n{_BASE_CSS}\n{density_css}</style></head><body>"
         '<div class="header-row">'
         f"<h1>{_escape(data.title)}</h1>"
         f'<span class="generated-at">Oluşturulma: {generated_at}</span>'
@@ -136,7 +186,12 @@ def render_table_pdf(data: PdfTableRequest) -> bytes:
         f"<tbody>{''.join(body_rows)}</tbody></table>"
         "</body></html>"
     )
-    return HTML(string=html_doc).write_pdf()
+
+
+def render_table_pdf(data: PdfTableRequest) -> bytes:
+    from weasyprint import HTML  # noqa: PLC0415 - bkz. modul docstring'i
+
+    return HTML(string=_build_table_html(data)).write_pdf()
 
 
 def _format_number(value: float) -> str:
@@ -258,8 +313,8 @@ def render_animal_profile_pdf(data: AnimalProfilePdfRequest) -> bytes:
     tables_html = "".join(_simple_table_html(t) for t in data.tables)
 
     html_doc = (
-        "<html><head><meta charset=\"utf-8\" />"
-        f"<style>{_BASE_CSS}</style></head><body>"
+        '<html><head><meta charset="utf-8" />'
+        f"<style>{_PORTRAIT_PAGE_CSS}\n{_BASE_CSS}</style></head><body>"
         '<div class="header-row">'
         f"<h1>{_escape(data.title)}</h1>"
         f'<span class="generated-at">Oluşturulma: {generated_at}</span>'

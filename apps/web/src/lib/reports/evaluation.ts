@@ -18,7 +18,7 @@ export const evaluationReports: ReportConfig[] = [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
       { key: 'evaluation_date', label: 'Tarih', format: formatDate, width: 'narrow' },
       { key: 'direction_name', label: 'Yön', width: 'narrow' },
-      { key: 'reason_name', label: 'Neden', width: 'narrow' },
+      { key: 'reason_name', label: 'Neden', width: 'wide' },
       { key: 'priority_name', label: 'Öncelik', format: formatPlain, width: 'narrow' },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
@@ -33,7 +33,7 @@ export const evaluationReports: ReportConfig[] = [
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
       { key: 'evaluation_date', label: 'Tarih', format: formatDate, width: 'narrow' },
-      { key: 'reason_name', label: 'Neden', width: 'narrow' },
+      { key: 'reason_name', label: 'Neden', width: 'wide' },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
   },

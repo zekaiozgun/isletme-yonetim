@@ -12,7 +12,7 @@ export const outcomeReports: ReportConfig[] = [
     group: 'Satış ve Kayıp',
     dateRange: true,
     columns: [
-      { key: 'buyer_name', label: 'Alıcı', width: 'narrow' },
+      { key: 'buyer_name', label: 'Alıcı', width: 'wide' },
       { key: 'sale_type_name', label: 'Satış Tipi', width: 'narrow' },
       { key: 'sale_count', label: 'Satış Sayısı', width: 'narrow' },
       { key: 'total_live_weight_kg', label: 'Toplam Canlı Ağırlık', format: formatKg, width: 'narrow' },
