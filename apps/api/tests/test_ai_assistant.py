@@ -40,7 +40,15 @@ def test_ai_ask_returns_503_when_api_key_missing(monkeypatch) -> None:
 
 
 def test_sensitive_pii_keys_are_stripped_from_tool_payloads() -> None:
+    import json
+    import uuid
+    from datetime import date
+    from decimal import Decimal
+
     raw = {
+        "animal_id": uuid.uuid4(),
+        "event_date": date(2026, 12, 22),
+        "weight_kg": Decimal("482.50"),
         "tag_number": "TR340001",
         "buyer_name": "Ahmet Yılmaz",
         "username": "admin",
@@ -50,8 +58,14 @@ def test_sensitive_pii_keys_are_stripped_from_tool_payloads() -> None:
         "nested": [{"buyer_name": "Gizli Müşteri", "weight_kg": 480}],
     }
     cleaned = _to_plain(raw)
+    # JSON'a hatasız çevrilebilmeli (UUID/Decimal/date dahil)
+    serialized = json.dumps(cleaned, ensure_ascii=False)
+    assert "TR340001" in serialized
     assert cleaned["tag_number"] == "TR340001"
     assert cleaned["sale_price"] == 120000
+    assert isinstance(cleaned["animal_id"], str)
+    assert cleaned["event_date"] == "2026-12-22"
+    assert cleaned["weight_kg"] == 482.5
     assert "buyer_name" not in cleaned
     assert "username" not in cleaned
     assert "full_name" not in cleaned

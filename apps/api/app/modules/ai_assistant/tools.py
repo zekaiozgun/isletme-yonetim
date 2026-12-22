@@ -8,8 +8,9 @@ GÜVENLİK İLKESİ:
   tartım, üreme, sağlık, yem/rasyon ve özet rakamlar) döndürülür.
 """
 
+import uuid
 from collections import Counter
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -44,10 +45,10 @@ SENSITIVE_KEYS = frozenset(
 
 
 def _to_plain(obj: Any) -> Any:
-    """Pydantic / Decimal / date nesnelerini JSON-uyumlu sade tiplere çevirir
+    """Pydantic / UUID / Decimal / date nesnelerini JSON-uyumlu sade tiplere çevirir
     ve olası kişisel/hassas anahtarları derinlemesine temizler."""
     if isinstance(obj, BaseModel):
-        return _to_plain(obj.model_dump())
+        return _to_plain(obj.model_dump(mode="json"))
     if isinstance(obj, dict):
         return {
             k: _to_plain(v)
@@ -56,9 +57,11 @@ def _to_plain(obj: Any) -> Any:
         }
     if isinstance(obj, (list, tuple)):
         return [_to_plain(item) for item in obj]
+    if isinstance(obj, uuid.UUID):
+        return str(obj)
     if isinstance(obj, Decimal):
         return float(obj)
-    if isinstance(obj, date):
+    if isinstance(obj, (datetime, date)):
         return obj.isoformat()
     return obj
 

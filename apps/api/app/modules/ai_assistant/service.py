@@ -98,7 +98,7 @@ def _call_gemini(
             "maxOutputTokens": 1200,
         },
     }
-    raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    raw = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
     req = urlrequest.Request(
         url,
         data=raw,
