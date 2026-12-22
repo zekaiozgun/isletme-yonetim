@@ -58,6 +58,7 @@ function NavLink({ href, label, isActive, onNavigate, indent }: { href: string; 
 }
 
 function isPathActive(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
@@ -199,21 +200,18 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
 }
 
 export function Sidebar({ user }: { user: SidebarUser }) {
-  const [open, setOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const [openedOnPath, setOpenedOnPath] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const open = openedOnPath === pathname;
 
   useEffect(() => {
     function onOpenMenu() {
-      setOpen(true);
+      setOpenedOnPath(pathname);
     }
     window.addEventListener('isletme:open-mobile-menu', onOpenMenu);
     return () => window.removeEventListener('isletme:open-mobile-menu', onOpenMenu);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -230,7 +228,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={() => setOpenedOnPath(pathname)}
             aria-label="Menüyü aç"
             aria-expanded={open}
             className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
@@ -261,7 +259,7 @@ export function Sidebar({ user }: { user: SidebarUser }) {
       {open && (
         <div
           className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden print:hidden"
-          onClick={() => setOpen(false)}
+          onClick={() => setOpenedOnPath(null)}
           aria-hidden
         />
       )}
@@ -273,12 +271,12 @@ export function Sidebar({ user }: { user: SidebarUser }) {
         }`}
       >
         <div className="mb-6 flex items-center justify-between">
-          <Link href="/" onClick={() => setOpen(false)} className="text-lg font-semibold text-slate-900">
+          <Link href="/" onClick={() => setOpenedOnPath(null)} className="text-lg font-semibold text-slate-900">
             İşletme Yönetim
           </Link>
           <button
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={() => setOpenedOnPath(null)}
             aria-label="Menüyü kapat"
             className="flex h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-200"
           >
@@ -287,8 +285,8 @@ export function Sidebar({ user }: { user: SidebarUser }) {
             </svg>
           </button>
         </div>
-        <UserBadge user={user} onNavigate={() => setOpen(false)} />
-        <NavLinks onNavigate={() => setOpen(false)} role={user.role} />
+        <UserBadge user={user} onNavigate={() => setOpenedOnPath(null)} />
+        <NavLinks onNavigate={() => setOpenedOnPath(null)} role={user.role} />
       </nav>
 
       {/* Masaüstü sabit kenar çubuğu */}

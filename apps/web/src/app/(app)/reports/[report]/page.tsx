@@ -90,17 +90,18 @@ export default async function ReportPage({
   // hata (app/error.tsx) sınırına düşüp gerçek durumu ("Sunucuya şu anda
   // ulaşılamıyor") göstersin (bkz. kullanıcı geri bildirimi - 2026-08-28
   // olayı: bağlantı sorunu boş veriyle karıştırılmıştı).
-  const rows = await apiGet<ApiRecord[]>(`${report.endpoint}${separator}${query.toString()}`);
-  const sireRows =
-    report.slug === 'parent-performance' ? await apiGetSafe<ApiRecord[]>('/reports/sire-performance', []) : [];
-  const feedStockRunwayRows =
+  const [rows, sireRows, feedStockRunwayRows, monthlyExpenseDetailRows] = await Promise.all([
+    apiGet<ApiRecord[]>(`${report.endpoint}${separator}${query.toString()}`),
+    report.slug === 'parent-performance'
+      ? apiGetSafe<ApiRecord[]>('/reports/sire-performance', [])
+      : Promise.resolve<ApiRecord[]>([]),
     report.slug === 'feed-daily-cost'
-      ? await apiGetSafe<ApiRecord[]>(`/reports/feed-stock-runway${separator}${query.toString()}`, [])
-      : [];
-  const monthlyExpenseDetailRows =
+      ? apiGetSafe<ApiRecord[]>(`/reports/feed-stock-runway${separator}${query.toString()}`, [])
+      : Promise.resolve<ApiRecord[]>([]),
     report.slug === 'monthly-expenses'
-      ? await apiGetSafe<ApiRecord[]>(`/reports/monthly-expense-detail${separator}${query.toString()}`, [])
-      : [];
+      ? apiGetSafe<ApiRecord[]>(`/reports/monthly-expense-detail${separator}${query.toString()}`, [])
+      : Promise.resolve<ApiRecord[]>([]),
+  ]);
 
   const showCustomFilter = report.singleDate || report.statusFilter;
   const period = buildReportPeriod(rangeStart, rangeEnd, asOfDate);

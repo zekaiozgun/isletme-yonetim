@@ -766,6 +766,8 @@ interface QuickAccessDef {
 }
 
 const quickAccessDefs: QuickAccessDef[] = [
+  { href: '/', label: 'Ana Sayfa' },
+  { href: '/dashboard', label: 'Günlük Özet' },
   { href: '/animals', label: 'Hayvanlar', resourceSlug: 'animals' },
   { href: '/breeding-events', label: 'Aşım/Tohumlama Kayıtları', resourceSlug: 'breeding-events' },
   { href: '/pregnancy-checks', label: 'Gebelik Kontrolleri', resourceSlug: 'pregnancy-checks' },

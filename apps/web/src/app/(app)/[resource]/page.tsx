@@ -34,13 +34,10 @@ export default async function ResourceListPage({
   // ulasilamiyor) bunu "kayit yok" gibi gostermek yaniltici olurdu - hata
   // (app/error.tsx) sinirina dusup gercek durumu gostersin (bkz. reports/
   // [report]/page.tsx'teki AYNI karar, 2026-08-28 kullanici geri bildirimi).
-  const rows = await apiGet<ApiRecord[]>(`${resource.listEndpoint}${query}`);
-
-  // Tartilar listesi tek bir hayvana daraltilmissa (bkz. WeightAnimalFilter),
-  // o hayvanin kilo trend grafigini listenin ustunde goster - kullanici
-  // geri bildirimi: bu, "hayvan kimlik bilgisi" (sabit alanlar) yerine
-  // tartinin kendi CRUD sayfasinda daha mantikli (bkz. proje hafizasi).
-  const weightAnimalOptions = isWeightRecords ? await apiGetSafe<ApiRecord[]>('/animals', []) : [];
+  const [rows, weightAnimalOptions] = await Promise.all([
+    apiGet<ApiRecord[]>(`${resource.listEndpoint}${query}`),
+    isWeightRecords ? apiGetSafe<ApiRecord[]>('/animals', []) : Promise.resolve<ApiRecord[]>([]),
+  ]);
   const weightPoints: TrendPoint[] = isWeightRecords
     ? rows
         .filter((w) => typeof w.weigh_date === 'string' && typeof w.weight_kg !== 'undefined' && w.weight_kg !== null)

@@ -30,11 +30,52 @@ export async function getAuthHeader(): Promise<Record<string, string>> {
 const TRANSIENT_STATUS_CODES = new Set([429, 502, 503, 504]);
 const RETRY_DELAYS_MS = [300, 900];
 
+// Nadiren degisen sozluk (lookup) uc noktalari icin 60 saniyelik hafif sunucu-ici
+// onbellek. Herhangi bir POST/PUT/DELETE isleminde aninda temizlenir, boylece
+// yeni tanim eklendiginde aninda gorunur.
+const LOOKUP_CACHE_TTL_MS = 60_000;
+const CACHEABLE_LOOKUP_PATHS = new Set([
+  '/animals/genders',
+  '/animals/breeds',
+  '/animals/statuses',
+  '/animals/entry-sources',
+  '/animals/death-reasons',
+  '/health-events/event-types',
+  '/health-events/diseases',
+  '/health-events/medications',
+  '/health-events/dosage-units',
+  '/breeding-events/service-methods',
+  '/pregnancy-checks/methods',
+  '/pregnancy-checks/results',
+  '/evaluations/reasons',
+  '/evaluations/priorities',
+  '/evaluations/directions',
+  '/sales/types',
+  '/sales/buyers',
+  '/pens',
+  '/feed/types',
+  '/feed/items',
+  '/expenses/categories',
+]);
+const lookupCache = new Map<string, { expiresAt: number; data: unknown }>();
+
+function clearLookupCache(): void {
+  lookupCache.clear();
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
+  const isCacheableLookup = CACHEABLE_LOOKUP_PATHS.has(path);
+  if (isCacheableLookup) {
+    const cached = lookupCache.get(path);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cached.data as T;
+    }
+  }
+
   const authHeader = await getAuthHeader();
   let lastStatus = 0;
 
@@ -44,7 +85,11 @@ export async function apiGet<T>(path: string): Promise<T> {
       redirect('/login');
     }
     if (res.ok) {
-      return (await res.json()) as T;
+      const data = (await res.json()) as T;
+      if (isCacheableLookup) {
+        lookupCache.set(path, { expiresAt: Date.now() + LOOKUP_CACHE_TTL_MS, data });
+      }
+      return data;
     }
     lastStatus = res.status;
     if (!TRANSIENT_STATUS_CODES.has(res.status) || attempt === RETRY_DELAYS_MS.length) {
@@ -94,6 +139,9 @@ async function apiSend<T>(
     const errorBody: unknown = await res.json().catch(() => null);
     return { error: extractErrorMessage(errorBody) ?? `İstek başarısız oldu (${res.status})` };
   }
+
+  // Herhangi bir yazma/silme isleminden sonra sozluk onbellegini temizle.
+  clearLookupCache();
 
   if (res.status === 204) {
     return { data: undefined as T };

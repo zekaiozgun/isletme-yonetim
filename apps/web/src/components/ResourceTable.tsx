@@ -7,12 +7,15 @@ import { CsvExportButton } from '@/components/CsvExportButton';
 
 async function buildLookupMaps(columns: ColumnConfig[]): Promise<Map<string, Map<string, string>>> {
   const maps = new Map<string, Map<string, string>>();
-  const columnsWithLookup = columns.filter((c) => c.lookup);
+  const uniqueSources = new Map<string, NonNullable<ColumnConfig['lookup']>>();
+  for (const column of columns) {
+    if (column.lookup && !uniqueSources.has(column.lookup.endpoint)) {
+      uniqueSources.set(column.lookup.endpoint, column.lookup);
+    }
+  }
 
   await Promise.all(
-    columnsWithLookup.map(async (column) => {
-      const source = column.lookup!;
-      if (maps.has(source.endpoint)) return;
+    Array.from(uniqueSources.values()).map(async (source) => {
       const items = await apiGetSafe<ApiRecord[]>(source.endpoint, []);
       const map = new Map<string, string>();
       for (const item of items) {

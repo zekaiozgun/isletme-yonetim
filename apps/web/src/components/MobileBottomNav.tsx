@@ -133,7 +133,7 @@ export function MobileBottomNav() {
               <path d="M3 10.5 12 3l9 7.5" />
               <path d="M5 9.5V20h14V9.5" />
             </svg>
-            <span>Özet</span>
+            <span>Ana Sayfa</span>
           </Link>
 
           <Link
