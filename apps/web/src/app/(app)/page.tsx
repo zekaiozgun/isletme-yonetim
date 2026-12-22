@@ -96,9 +96,9 @@ export default function Home() {
             fill
             priority
             unoptimized
-            className="object-cover object-right opacity-25 mix-blend-multiply sm:opacity-90"
+            className="object-cover object-right opacity-40 mix-blend-multiply sm:opacity-95"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/90 to-transparent sm:via-[#eaf1f8]/55" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/80 to-transparent sm:via-[#eaf1f8]/40" />
         </div>
 
         <div className="relative z-10 max-w-xl space-y-4">
