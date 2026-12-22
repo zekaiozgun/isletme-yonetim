@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SuggestedLink {
   label: string;
@@ -77,11 +78,16 @@ export function HerdAssistantCard() {
 
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') setOpen(false);
     }
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   async function submitQuestion(text: string) {
@@ -160,18 +166,20 @@ export function HerdAssistantCard() {
         )}
       </button>
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-end justify-end bg-slate-900/45 backdrop-blur-[1px] sm:items-stretch print:hidden"
-          onClick={() => setOpen(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Sürü Asistanı"
-        >
+      {open &&
+        typeof document !== 'undefined' &&
+        createPortal(
           <div
-            className="flex h-[88dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#cbd9ea] bg-white shadow-2xl sm:h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[100] flex items-end justify-end bg-slate-900/45 backdrop-blur-[1px] sm:items-stretch print:hidden"
+            onClick={() => setOpen(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Sürü Asistanı"
           >
+            <div
+              className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#cbd9ea] bg-white shadow-2xl sm:h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Üst başlık */}
             <div className="flex items-center justify-between gap-2 border-b border-[#e5ecf5] bg-[#f8fafd] px-4 py-3.5 sm:px-5">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -327,8 +335,9 @@ export function HerdAssistantCard() {
               </form>
             </div>
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </>
   );
 }
