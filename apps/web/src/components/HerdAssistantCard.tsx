@@ -92,7 +92,13 @@ export function HerdAssistantCard() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(typeof data?.detail === 'string' ? data.detail : 'Yanıt alınamadı. Lütfen tekrar deneyin.');
+        const msg =
+          typeof data?.detail === 'string'
+            ? data.detail
+            : Array.isArray(data?.detail) && data.detail[0]?.msg
+              ? String(data.detail[0].msg)
+              : `Yanıt alınamadı (HTTP ${res.status}). Lütfen tekrar deneyin.`;
+        setError(msg);
         return;
       }
       setMessages((prev) => [

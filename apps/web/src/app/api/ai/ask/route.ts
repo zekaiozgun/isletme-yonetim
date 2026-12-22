@@ -26,9 +26,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const json = JSON.parse(text);
     return NextResponse.json(json, { status: response.status });
   } catch {
-    return NextResponse.json(
-      { detail: text || 'Sürü Asistanı yanıt üretemedi.' },
-      { status: response.status || 502 },
-    );
+    const fallback =
+      response.status === 502 || response.status === 503 || response.status === 504
+        ? `Sunucu şu an uyanıyor veya güncelleniyor (HTTP ${response.status}). 10-15 saniye sonra tekrar deneyin.`
+        : `Sürü Asistanı beklenmeyen yanıt döndü (HTTP ${response.status}).`;
+    return NextResponse.json({ detail: fallback }, { status: response.status || 502 });
   }
 }

@@ -112,6 +112,20 @@ def _call_gemini(
         return json.loads(resp.read().decode("utf-8"))
 
 
+def _extract_gemini_error_message(raw_body: str) -> str:
+    try:
+        parsed = json.loads(raw_body)
+        if isinstance(parsed, dict):
+            err = parsed.get("error")
+            if isinstance(err, dict):
+                msg = str(err.get("message") or "").strip()
+                if msg:
+                    return msg[:180]
+    except Exception:
+        pass
+    return ""
+
+
 def _try_models(
     api_key: str,
     candidates: list[str],
@@ -136,11 +150,17 @@ def _try_models(
                     status_code=502,
                     detail="Yapay zeka API anahtarı doğrulanamadı. Render ortam ayarlarındaki GEMINI_API_KEY değerini kontrol edin.",
                 ) from exc
-            body = exc.read().decode("utf-8", errors="ignore")[:300]
-            logger.error("Gemini API HTTP %s (%s): %s", exc.code, model, body)
+            raw_body = exc.read().decode("utf-8", errors="ignore")[:800]
+            logger.error("Gemini API HTTP %s (%s): %s", exc.code, model, raw_body[:300])
+            reason = _extract_gemini_error_message(raw_body)
+            detail = (
+                f"Yapay zeka servisinden hata döndü (HTTP {exc.code}, {model}): {reason}"
+                if reason
+                else f"Yapay zeka servisinden geçici bir hata döndü (HTTP {exc.code}, {model}). Lütfen tekrar deneyin."
+            )
             raise HTTPException(
                 status_code=502,
-                detail="Yapay zeka servisinden geçici bir hata döndü. Lütfen tekrar deneyin.",
+                detail=detail,
             ) from exc
         except (urlerror.URLError, TimeoutError) as exc:
             logger.error("Gemini API baglanti hatasi: %s", exc)
@@ -177,9 +197,10 @@ def _call_gemini_with_fallback(
             return result
 
     logger.error("Hicbir Gemini modeli calismadi: %s", last_404)
+    tried = ", ".join(candidates[:4])
     raise HTTPException(
         status_code=502,
-        detail="Uygun yapay zeka modeline erişilemedi. Lütfen daha sonra tekrar deneyin.",
+        detail=f"Uygun yapay zeka modeline erişilemedi ({tried}). Lütfen daha sonra tekrar deneyin.",
     )
 
 
@@ -200,72 +221,81 @@ def ask_herd_assistant(db: Session, req: AiAskRequest) -> AiAskResponse:
             detail="Sürü Asistanı henüz etkin değil (GEMINI_API_KEY tanımlı değil).",
         )
 
-    contents: list[dict[str, Any]] = []
-    for item in req.history[-4:]:
-        role = "user" if item.role == "user" else "model"
-        contents.append({"role": role, "parts": [{"text": item.text}]})
-    contents.append({"role": "user", "parts": [{"text": req.question.strip()}]})
+    try:
+        contents: list[dict[str, Any]] = []
+        for item in req.history[-4:]:
+            role = "user" if item.role == "user" else "model"
+            contents.append({"role": role, "parts": [{"text": item.text}]})
+        contents.append({"role": "user", "parts": [{"text": req.question.strip()}]})
 
-    tools_used: list[str] = []
-    links_by_href: dict[str, SuggestedLink] = {}
+        tools_used: list[str] = []
+        links_by_href: dict[str, SuggestedLink] = {}
 
-    for _ in range(MAX_TOOL_ROUNDS):
-        resp = _call_gemini_with_fallback(api_key, settings.gemini_model, contents)
-        parts = _extract_parts(resp)
+        for _ in range(MAX_TOOL_ROUNDS):
+            resp = _call_gemini_with_fallback(api_key, settings.gemini_model, contents)
+            parts = _extract_parts(resp)
 
-        function_calls = [p["functionCall"] for p in parts if "functionCall" in p]
-        if not function_calls:
-            text_chunks = [p.get("text", "") for p in parts if isinstance(p.get("text"), str)]
-            answer = "\n".join(chunk.strip() for chunk in text_chunks if chunk.strip()).strip()
-            if not answer:
-                answer = "Bu soru için kayıtlardan bir özet üretilemedi. Lütfen sorunuzu biraz daha açık yazın."
-            return AiAskResponse(
-                answer=answer,
-                tools_used=tools_used,
-                links=list(links_by_href.values())[:5],
-            )
+            function_calls = [p["functionCall"] for p in parts if "functionCall" in p]
+            if not function_calls:
+                text_chunks = [p.get("text", "") for p in parts if isinstance(p.get("text"), str)]
+                answer = "\n".join(chunk.strip() for chunk in text_chunks if chunk.strip()).strip()
+                if not answer:
+                    answer = "Bu soru için kayıtlardan bir özet üretilemedi. Lütfen sorunuzu biraz daha açık yazın."
+                return AiAskResponse(
+                    answer=answer,
+                    tools_used=tools_used,
+                    links=list(links_by_href.values())[:5],
+                )
 
-        # Modelin araç çağrısını konuşma geçmişine ekle.
-        contents.append({"role": "model", "parts": parts})
+            # Modelin araç çağrısını konuşma geçmişine ekle.
+            contents.append({"role": "model", "parts": parts})
 
-        response_parts: list[dict[str, Any]] = []
-        for fc in function_calls:
-            fn_name = str(fc.get("name") or "")
-            fn_args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
-            handler = TOOL_HANDLERS.get(fn_name)
-            if handler is None:
-                tool_result: dict[str, Any] = {"error": f"Tanımsız araç: {fn_name}"}
-            else:
-                if fn_name not in tools_used:
-                    tools_used.append(fn_name)
-                try:
-                    tool_result, tool_links = handler(db, fn_args)
-                    for link in tool_links:
-                        links_by_href.setdefault(link.href, link)
-                except Exception:
-                    logger.exception("Suru asistani araci hata verdi: %s", fn_name)
-                    tool_result = {"error": "Bu kayıt grubu okunurken geçici bir hata oluştu."}
+            response_parts: list[dict[str, Any]] = []
+            for fc in function_calls:
+                fn_name = str(fc.get("name") or "")
+                fn_args = fc.get("args") if isinstance(fc.get("args"), dict) else {}
+                handler = TOOL_HANDLERS.get(fn_name)
+                if handler is None:
+                    tool_result: dict[str, Any] = {"error": f"Tanımsız araç: {fn_name}"}
+                else:
+                    if fn_name not in tools_used:
+                        tools_used.append(fn_name)
+                    try:
+                        tool_result, tool_links = handler(db, fn_args)
+                        for link in tool_links:
+                            links_by_href.setdefault(link.href, link)
+                    except Exception:
+                        logger.exception("Suru asistani araci hata verdi: %s", fn_name)
+                        tool_result = {"error": "Bu kayıt grubu okunurken geçici bir hata oluştu."}
 
-            response_parts.append(
-                {
-                    "functionResponse": {
-                        "name": fn_name,
-                        "response": {"result": tool_result},
+                response_parts.append(
+                    {
+                        "functionResponse": {
+                            "name": fn_name,
+                            "response": {"result": tool_result},
+                        }
                     }
-                }
-            )
+                )
 
-        contents.append({"role": "user", "parts": response_parts})
+            contents.append({"role": "user", "parts": response_parts})
 
-    # Maksimum araç turu dolduysa son bir metin yanıtı iste.
-    final_resp = _call_gemini_with_fallback(api_key, settings.gemini_model, contents)
-    final_parts = _extract_parts(final_resp)
-    text_chunks = [p.get("text", "") for p in final_parts if isinstance(p.get("text"), str)]
-    answer = "\n".join(chunk.strip() for chunk in text_chunks if chunk.strip()).strip()
-    if not answer:
-        answer = "Kayıtlar incelendi ancak özet oluşturulamadı. Lütfen soruyu daha dar bir aralıkla tekrar deneyin."
-    return AiAskResponse(
-        answer=answer,
-        tools_used=tools_used,
-        links=list(links_by_href.values())[:5],
-    )
+        # Maksimum araç turu dolduysa son bir metin yanıtı iste.
+        final_resp = _call_gemini_with_fallback(api_key, settings.gemini_model, contents)
+        final_parts = _extract_parts(final_resp)
+        text_chunks = [p.get("text", "") for p in final_parts if isinstance(p.get("text"), str)]
+        answer = "\n".join(chunk.strip() for chunk in text_chunks if chunk.strip()).strip()
+        if not answer:
+            answer = "Kayıtlar incelendi ancak özet oluşturulamadı. Lütfen soruyu daha dar bir aralıkla tekrar deneyin."
+        return AiAskResponse(
+            answer=answer,
+            tools_used=tools_used,
+            links=list(links_by_href.values())[:5],
+        )
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.exception("Suru asistaninda beklenmeyen hata olustu")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Sürü asistanında beklenmeyen sunucu hatası ({type(exc).__name__}).",
+        ) from exc
