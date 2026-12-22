@@ -13,6 +13,7 @@ from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.exceptions import ConflictError, DomainError, NotFoundError
 from app.core.request_context import current_user_id
+from app.modules.ai_assistant.router import router as ai_assistant_router
 from app.modules.animal.router import router as animal_router
 from app.modules.audit.router import router as audit_router
 from app.modules.auth.dependencies import extract_bearer_token, get_current_user
@@ -75,7 +76,10 @@ async def set_current_user_context(request: Request, call_next):
     user_id = decode_access_token(token) if token else None
     reset_token = current_user_id.set(user_id)
     try:
-        return await call_next(request)
+        response = await call_next(request)
+        # Arama motoru ve harici yapay zeka tarayıcılarının indekslemesini engelle.
+        response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+        return response
     finally:
         current_user_id.reset(reset_token)
 
@@ -101,6 +105,7 @@ for router in (
     reports_router,
     valuation_router,
     pdf_export_router,
+    ai_assistant_router,
 ):
     app.include_router(router, dependencies=[Depends(get_current_user)])
 

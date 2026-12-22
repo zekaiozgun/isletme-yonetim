@@ -6,6 +6,16 @@ export const metadata: Metadata = {
   title: 'İşletme Yönetim',
   description: 'Büyükbaş hayvancılık ve sürü yönetim sistemi',
   applicationName: 'İşletme Yönetim',
+  robots: {
+    index: false,
+    follow: false,
+    nocache: true,
+    googleBot: {
+      index: false,
+      follow: false,
+      noimageindex: true,
+    },
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',

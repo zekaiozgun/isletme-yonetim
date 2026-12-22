@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     jwt_expire_minutes: int = 60 * 24 * 365  # ~1 yil - kucuk, guvenilir bir ekip icin tekrar tekrar giris istenmesin
     # Opsiyonel: tanimlanirsa /fx/warm-cache istegi X-Cron-Secret basligini zorunlu kilar.
     fx_warm_cache_secret: str = ""
+    # Opsiyonel: Sürü Asistanı (salt okunur yapay zeka) için Gemini API anahtarı.
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
 
     @property
     def cors_origins(self) -> list[str]:

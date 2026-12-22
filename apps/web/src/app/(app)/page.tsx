@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { HerdAssistantCard } from '@/components/HerdAssistantCard';
 import { HomeQuickSearchButton } from '@/components/HomeQuickSearchButton';
 
 interface QuickAction {
@@ -109,6 +110,9 @@ export default function Home() {
           <HomeQuickSearchButton />
         </div>
       </section>
+
+      {/* Sürü Asistanı (yalnızca sorulduğunda çalışır, açılış hızını etkilemez) */}
+      <HerdAssistantCard />
 
       {/* Hızlı kayıt düğmeleri */}
       <section>

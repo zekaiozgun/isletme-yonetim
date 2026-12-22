@@ -1,0 +1,233 @@
+'use client';
+
+import Link from 'next/link';
+import { FormEvent, useState } from 'react';
+
+interface SuggestedLink {
+  label: string;
+  href: string;
+}
+
+interface Message {
+  role: 'user' | 'assistant';
+  text: string;
+  links?: SuggestedLink[];
+}
+
+const EXAMPLE_PROMPTS = [
+  'Genel sürü özeti nedir?',
+  'Doğumu yaklaşan gebeler hangileri?',
+  'Son 30 gün sağlık ve ilaç durumu',
+  'Yem stokları kaç gün yeter?',
+];
+
+function renderFormattedText(text: string) {
+  const lines = text.split('\n');
+  return (
+    <div className="space-y-1.5 text-sm leading-relaxed text-slate-800">
+      {lines.map((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return <div key={idx} className="h-1" />;
+
+        const isBullet = line.startsWith('- ') || line.startsWith('* ');
+        const content = isBullet ? line.slice(2) : line;
+        const parts = content.split(/(\*\*[^*]+\*\*)/g);
+
+        const rendered = parts.map((part, pIdx) => {
+          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+            return (
+              <strong key={pIdx} className="font-semibold text-slate-900">
+                {part.slice(2, -2)}
+              </strong>
+            );
+          }
+          return <span key={pIdx}>{part}</span>;
+        });
+
+        if (isBullet) {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+              <div className="min-w-0 flex-1">{rendered}</div>
+            </div>
+          );
+        }
+
+        return (
+          <p key={idx} className="break-words">
+            {rendered}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Ana sayfadaki salt okunur Sürü Asistanı kartı.
+ * Sayfa açılışında hiçbir API isteği atmaz; yalnızca kullanıcı soru
+ * sorduğunda /api/ai/ask üzerinden işletme veritabanını sorgular.
+ */
+export function HerdAssistantCard() {
+  const [question, setQuestion] = useState('');
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submitQuestion(text: string) {
+    const clean = text.trim();
+    if (!clean || loading) return;
+
+    const history = messages.slice(-4).map((m) => ({ role: m.role, text: m.text }));
+    setMessages((prev) => [...prev, { role: 'user', text: clean }]);
+    setQuestion('');
+    setError(null);
+    setLoading(true);
+
+    try {
+      const res = await fetch('/api/ai/ask', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: clean, history }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(typeof data?.detail === 'string' ? data.detail : 'Yanıt alınamadı. Lütfen tekrar deneyin.');
+        return;
+      }
+      setMessages((prev) => [
+        ...prev,
+        {
+          role: 'assistant',
+          text: typeof data?.answer === 'string' ? data.answer : 'Yanıt oluşturulamadı.',
+          links: Array.isArray(data?.links) ? data.links : [],
+        },
+      ]);
+    } catch {
+      setError('Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    void submitQuestion(question);
+  }
+
+  return (
+    <section className="rounded-2xl border border-[#cbd9ea] bg-white p-4 shadow-2xs sm:p-5 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0f2942] text-emerald-400">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+              <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+            </svg>
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">Sürü Asistanı</h2>
+            <p className="text-xs text-slate-500">Yalnızca işletme kayıtlarınızdan cevap, özet rapor ve akrabalık kontrolü</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200/80">
+            Salt okunur · Kapalı veri
+          </span>
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setMessages([]);
+                setError(null);
+              }}
+              className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+            >
+              Temizle
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Örnek hızlı sorular */}
+      {messages.length === 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {EXAMPLE_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              disabled={loading}
+              onClick={() => void submitQuestion(prompt)}
+              className="rounded-lg border border-[#dce4ef] bg-[#f4f7fb] px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-900 disabled:opacity-50"
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Mesaj geçmişi */}
+      {messages.length > 0 && (
+        <div className="mt-3 max-h-96 space-y-3 overflow-y-auto rounded-xl border border-[#e5ecf5] bg-[#f8fafd] p-3">
+          {messages.map((msg, idx) => (
+            <div key={idx} className={msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+              <div
+                className={
+                  msg.role === 'user'
+                    ? 'max-w-[85%] rounded-xl bg-[#0f2942] px-3.5 py-2 text-sm text-white'
+                    : 'w-full rounded-xl border border-[#dce4ef] bg-white px-3.5 py-2.5 shadow-2xs'
+                }
+              >
+                {msg.role === 'user' ? <p className="break-words">{msg.text}</p> : renderFormattedText(msg.text)}
+                {msg.links && msg.links.length > 0 && (
+                  <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
+                    {msg.links.map((link) => (
+                      <Link
+                        key={link.href}
+                        href={link.href}
+                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200/80 transition-colors hover:bg-emerald-100"
+                      >
+                        <span>{link.label}</span>
+                        <span aria-hidden="true">→</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+          {loading && (
+            <div className="flex items-center gap-2 text-xs text-slate-500">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-600" />
+              <span>Kayıtlar inceleniyor...</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+          {error}
+        </div>
+      )}
+
+      {/* Soru giriş formu */}
+      <form onSubmit={handleSubmit} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input
+          type="text"
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          disabled={loading}
+          placeholder="Örn: 1452 küpeli inek için hangi boğalar akraba değil? veya Bu ay kaç doğum oldu?"
+          className="min-h-[42px] flex-1 rounded-xl border border-[#cbd9ea] bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none disabled:bg-slate-50"
+        />
+        <button
+          type="submit"
+          disabled={loading || question.trim().length < 2}
+          className="min-h-[42px] shrink-0 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {loading ? 'Soruluyor...' : 'Sor'}
+        </button>
+      </form>
+    </section>
+  );
+}
