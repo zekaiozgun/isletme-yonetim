@@ -156,7 +156,7 @@ export const breedingReports: ReportConfig[] = [
     slug: 'calving-intervals',
     title: 'Yavrulama Aralığı (Calving Interval) Raporu',
     description:
-      'Her inek için son iki doğumu arasındaki gün farkı ve sürü ortalaması. Tarih aralığı gerektirmez. 400 günü aşanlar vurgulu.',
+      'Her inek için son iki doğumu arasındaki gün farkı ve sürü ortalaması. 3 gün içindeki ikiz doğumlar tek sayılır; 280 gün altı aralıklar (atık veya kayıt hatası) ortalamaya katılmaz ve uyarı olarak işaretlenir. 400 günü aşanlar da vurgulanır.',
     endpoint: '/reports/calving-intervals',
     group: 'Üreme',
     columns: [
@@ -165,8 +165,12 @@ export const breedingReports: ReportConfig[] = [
       { key: 'last_calving_date', label: 'Son Doğum', format: formatDate, width: 'narrow' },
       { key: 'interval_days', label: 'Yavrulama Aralığı', format: formatDays, width: 'narrow' },
       { key: 'calving_count', label: 'Toplam Doğum Sayısı', width: 'narrow' },
+      { key: 'status_note', label: 'Durum', width: 'wide' },
     ],
-    rowHighlight: (row) => Boolean(row.is_summary) || (typeof row.interval_days === 'number' && row.interval_days > 400),
+    rowHighlight: (row) =>
+      Boolean(row.is_summary) ||
+      row.is_valid_interval === false ||
+      (typeof row.interval_days === 'number' && row.interval_days > 400),
   },
   {
     slug: 'breeding-candidates',

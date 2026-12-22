@@ -90,7 +90,10 @@ from app.modules.reports.schemas import (
 FEMALE_GENDER_CODE = "DISI"
 MALE_GENDER_CODE = "ERKEK"
 ACTIVE_STATUS_CODE = "AKTIF"
+CANCELLED_STATUS_CODE = "HATALI_GIRIS"
 DIFFICULT_BIRTH_TYPE_CODE = "GUC"
+TWIN_BIRTH_WINDOW_DAYS = 3
+MIN_VALID_CALVING_INTERVAL_DAYS = 280
 ILLNESS_EVENT_TYPE_CODE = "HASTALIK_BILDIRIMI"
 FEED_TON_UNIT_CODE = "TON"
 FEED_GRAM_UNIT_CODE = "GR"
@@ -1028,60 +1031,106 @@ def list_sire_performance(db: Session) -> list[SirePerformanceRead]:
     return rows
 
 
-def list_calving_intervals(db: Session) -> list[CalvingIntervalRead]:
-    """Her inek icin gecmisteki TUM dogumlarini (Animal.mother_id + birth_date)
-    tarihe gore siralayip son iki dogum arasindaki gun farkini (yavrulama
-    araligi) hesaplar. Tarih araligi gerektirmez - sureklilik gosteren, yavas
-    degisen bir verimlilik gostergesidir (Anayasa m.4/m.5: hicbir yerde
-    saklanmaz, her istek Animal.birth_date/mother_id'den turetilir).
+def _collapse_twin_dates(raw_dates: list[date], window_days: int = TWIN_BIRTH_WINDOW_DAYS) -> list[date]:
+    """Ayni doguma ait ikiz/ucuz kayitlarini (gece yarisi ertesi gune sarkanlar
+    dahil, varsayilan <=3 gun fark) tek bir dogum olayi olarak birlestirir."""
+    if not raw_dates:
+        return []
+    ordered = sorted(raw_dates)
+    events: list[date] = [ordered[0]]
+    for dt in ordered[1:]:
+        if (dt - events[-1]).days > window_days:
+            events.append(dt)
+    return events
 
-    Ayni tarihte dogan yavrular (ikiz/ucuz) TEK yavrulama olayi sayilir -
-    aksi halde ikiz dogumlar aralarinda 0 gun fark varmis gibi ayri birer
-    "dogum" olarak sayilip yavrulama araligini yapay olarak dusurur."""
-    stmt = (
-        select(Animal.mother_id, Animal.birth_date)
-        .where(Animal.mother_id.isnot(None), Animal.birth_date.isnot(None))
-        .order_by(Animal.mother_id, Animal.birth_date)
-    )
-    calving_dates_by_dam: dict[uuid.UUID, set[date]] = {}
-    for mother_id, birth_date in db.execute(stmt).all():
-        calving_dates_by_dam.setdefault(mother_id, set()).add(birth_date)
 
-    dam_ids = list(calving_dates_by_dam.keys())
-    dams = {a.id: a for a in db.scalars(select(Animal).where(Animal.id.in_(dam_ids))).all()} if dam_ids else {}
-
+def _build_calving_interval_rows(
+    calving_dates_by_dam: dict[uuid.UUID, list[date]],
+    dam_meta: dict[uuid.UUID, tuple[str, str | None]],
+) -> list[CalvingIntervalRead]:
+    """SAF hesaplama (DB erisimi yok, bkz. tests/test_calving_intervals.py):
+    Her anne icin son iki dogum olayi arasindaki gun farkini hesaplar.
+    Biyolojik olarak imkansiz (<280 gun — atik/abort veya hatali kayit) araliklar
+    raporda uyari olarak isaretlenir ancak Suru Ortalamasi hesabina KATILMAZ."""
     dam_rows: list[CalvingIntervalRead] = []
-    for dam_id, date_set in calving_dates_by_dam.items():
-        dates = sorted(date_set)
-        if len(dates) < 2:
+    for dam_id, raw_dates in calving_dates_by_dam.items():
+        events = _collapse_twin_dates(raw_dates)
+        if len(events) < 2:
             continue
-        previous_calving, last_calving = dates[-2], dates[-1]
+        previous_calving, last_calving = events[-2], events[-1]
         interval_days = (last_calving - previous_calving).days
-        dam = dams.get(dam_id)
+        is_valid = interval_days >= MIN_VALID_CALVING_INTERVAL_DAYS
+        if not is_valid:
+            status_note = f"Geçersiz (<{MIN_VALID_CALVING_INTERVAL_DAYS} gün — atık / kayıt kontrolü)"
+        elif interval_days > 400:
+            status_note = "Uzun (>400 gün)"
+        else:
+            status_note = "Normal"
+        tag_number, name = dam_meta.get(dam_id, ("—", None))
         dam_rows.append(
             CalvingIntervalRead(
                 animal_id=dam_id,
-                tag_number=dam.tag_number if dam else "—",
-                name=dam.name if dam else None,
+                tag_number=tag_number,
+                name=name,
                 previous_calving_date=previous_calving,
                 last_calving_date=last_calving,
                 interval_days=interval_days,
-                calving_count=len(dates),
+                calving_count=len(events),
+                is_valid_interval=is_valid,
+                status_note=status_note,
             )
         )
-    dam_rows.sort(key=lambda r: -r.interval_days)
+    dam_rows.sort(key=lambda r: (not r.is_valid_interval, -r.interval_days))
 
     if not dam_rows:
         return []
 
-    average_interval = round(sum(r.interval_days for r in dam_rows) / len(dam_rows))
+    valid_rows = [r for r in dam_rows if r.is_valid_interval]
+    if not valid_rows:
+        return dam_rows
+
+    average_interval = round(sum(r.interval_days for r in valid_rows) / len(valid_rows))
+    excluded_count = len(dam_rows) - len(valid_rows)
+    summary_note = (
+        f"{len(valid_rows)} geçerli inek ({excluded_count} geçersiz kayıt hariç)"
+        if excluded_count > 0
+        else f"{len(valid_rows)} geçerli inek"
+    )
     summary_row = CalvingIntervalRead(
         is_summary=True,
         tag_number="Sürü Ortalaması",
         interval_days=average_interval,
-        calving_count=len(dam_rows),
+        calving_count=len(valid_rows),
+        is_valid_interval=True,
+        status_note=summary_note,
     )
     return [summary_row, *dam_rows]
+
+
+def list_calving_intervals(db: Session) -> list[CalvingIntervalRead]:
+    """Her inek icin gecmisteki TUM dogumlarini (Animal.mother_id + birth_date)
+    tarihe gore siralayip son iki dogum arasindaki gun farkini (yavrulama
+    araligi) hesaplar. HATALI_GIRIS iptalleri haric tutulur; 3 gun icindeki
+    ikiz dogumlar tek dogum sayilir; biyolojik olarak imkansiz (<280 gun)
+    araliklar raporda uyari olarak gosterilir ama Suru Ortalamasina katilmaz."""
+    stmt = (
+        select(Animal.mother_id, Animal.birth_date)
+        .outerjoin(AnimalStatus, Animal.status_id == AnimalStatus.id)
+        .where(
+            Animal.mother_id.isnot(None),
+            Animal.birth_date.isnot(None),
+            or_(AnimalStatus.code.is_(None), AnimalStatus.code != CANCELLED_STATUS_CODE),
+        )
+        .order_by(Animal.mother_id, Animal.birth_date)
+    )
+    calving_dates_by_dam: dict[uuid.UUID, list[date]] = {}
+    for mother_id, birth_date in db.execute(stmt).all():
+        calving_dates_by_dam.setdefault(mother_id, []).append(birth_date)
+
+    dam_ids = list(calving_dates_by_dam.keys())
+    dams = {a.id: a for a in db.scalars(select(Animal).where(Animal.id.in_(dam_ids))).all()} if dam_ids else {}
+    dam_meta = {dam_id: (dam.tag_number, dam.name) for dam_id, dam in dams.items()}
+    return _build_calving_interval_rows(calving_dates_by_dam, dam_meta)
 
 
 @dataclass
@@ -2166,7 +2215,8 @@ def get_dashboard_summary(db: Session, today: date | None = None) -> DashboardSu
     )
 
     calving_intervals = list_calving_intervals(db)
-    average_calving_interval = calving_intervals[0].interval_days if calving_intervals else None
+    summary_interval = next((r for r in calving_intervals if r.is_summary), None)
+    average_calving_interval = summary_interval.interval_days if summary_interval else None
 
     # is_summary=True satiri (Toplam) zaten buzagi+yetiskin toplami oldugu
     # icin disarida birakiliyor - yoksa cift sayim olurdu.

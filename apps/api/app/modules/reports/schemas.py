@@ -220,6 +220,8 @@ class CalvingIntervalRead(BaseModel):
     last_calving_date: date | None = None
     interval_days: int
     calving_count: int
+    is_valid_interval: bool = True
+    status_note: str | None = None
 
 
 class FeedConsumptionRead(BaseModel):
