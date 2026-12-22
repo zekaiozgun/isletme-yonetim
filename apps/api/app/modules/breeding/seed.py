@@ -19,11 +19,13 @@ SEED_DATA: dict[type, list[tuple[str, str]]] = {
         ("REKTAL", "Rektal Muayene"),
         ("ULTRASON", "Ultrason"),
         ("KAN_TESTI", "Kan Testi"),
+        ("GOZLEM", "Saha Gözlemi"),
     ],
     PregnancyResult: [
         ("GEBE", "Gebe"),
         ("BOS", "Boş"),
         ("SUPHELI", "Şüpheli"),
+        ("ATIK", "Atık / Ölü Doğum"),
     ],
 }
 

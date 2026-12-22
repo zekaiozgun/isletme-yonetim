@@ -390,19 +390,24 @@ const mainResources: ResourceConfig[] = [
     createEndpoint: '/breeding-events/pregnancy-checks',
     bulkEntryPath: '/pregnancy-checks/bulk',
     columns: [
+      { key: 'dam_id', label: 'Hayvan', lookup: animals },
       { key: 'breeding_event_id', label: 'Aşım Kaydı', lookup: breedingEvents },
       { key: 'check_date', label: 'Kontrol Tarihi', date: true },
       { key: 'method_id', label: 'Yöntem', lookup: pregnancyCheckMethods },
       { key: 'result_id', label: 'Sonuç', lookup: pregnancyResults },
     ],
     fields: [
-      { name: 'breeding_event_id', label: 'Küpe No (Tohumlanmış, Kontrol Bekleyen)', type: 'select', options: pendingBreedingEvents, required: true },
-      { name: 'check_date', label: 'Kontrol Tarihi', type: 'date', required: true },
+      { name: 'breeding_event_id', label: 'Aşım Kaydı (Tohumlanmış, Kontrol Bekleyen — varsa)', type: 'select', options: pendingBreedingEvents },
+      { name: 'dam_id', label: 'Hayvan / Anne (Tohumlama kaydı yoksa doğrudan seçin)', type: 'select', options: animals },
+      { name: 'check_date', label: 'Kontrol / Atık Tarihi', type: 'date', required: true },
       { name: 'method_id', label: 'Kontrol Yöntemi', type: 'select', options: pregnancyCheckMethods, required: true },
       { name: 'result_id', label: 'Sonuç', type: 'select', options: pregnancyResults, required: true },
       { name: 'note', label: 'Not', type: 'textarea' },
     ],
-    relatedReports: [{ slug: 'bred-animals', title: 'Tohumlu ve Gebe Hayvanlar' }],
+    relatedReports: [
+      { slug: 'pregnancy-check-results', title: 'Gebelik Kontrol Sonuçları ve Kayıplar' },
+      { slug: 'bred-animals', title: 'Tohumlu ve Gebe Hayvanlar' },
+    ],
   },
   {
     slug: 'health-events',

@@ -137,20 +137,22 @@ export const breedingReports: ReportConfig[] = [
   },
   {
     slug: 'pregnancy-check-results',
-    title: 'Gebelik Kontrol Sonuçları Özeti',
-    description: 'Aralıkta yapılan gebelik kontrolleri; hayvan, kontrol yöntemi ve sonuç bazında.',
+    title: 'Gebelik Kontrol Sonuçları ve Gebelik Kayıpları',
+    description:
+      'Aralıkta yapılan tüm gebelik kontrolleri ve atık / ölü doğum (gebelik kaybı) bildirimleri; hayvan, kontrol yöntemi ve sonuç bazında. Şüpheli ve Atık / Ölü Doğum kayıtları vurgulu.',
     endpoint: '/reports/pregnancy-check-results',
     group: 'Üreme',
     dateRange: true,
+    groupSummaryKey: 'result_name',
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
       { key: 'service_date', label: 'Tohumlama Tarihi', format: formatDate, width: 'narrow' },
-      { key: 'check_date', label: 'Kontrol Tarihi', format: formatDate, width: 'narrow' },
+      { key: 'check_date', label: 'Kontrol / Atık Tarihi', format: formatDate, width: 'narrow' },
       { key: 'method_name', label: 'Kontrol Yöntemi', width: 'narrow' },
       { key: 'result_name', label: 'Sonuç', width: 'narrow' },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
-    rowHighlight: (row) => Boolean(row.is_suspicious),
+    rowHighlight: (row) => Boolean(row.is_suspicious || row.is_pregnancy_loss),
   },
   {
     slug: 'calving-intervals',

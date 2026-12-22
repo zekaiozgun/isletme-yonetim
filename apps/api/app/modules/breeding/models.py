@@ -53,12 +53,16 @@ class PregnancyCheck(TimestampMixin, Base):
     __tablename__ = "pregnancy_checks"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
-    breeding_event_id: Mapped[int] = mapped_column(ForeignKey("breeding_events.id"), nullable=False, index=True)
+    breeding_event_id: Mapped[int | None] = mapped_column(
+        ForeignKey("breeding_events.id"), nullable=True, index=True
+    )
+    dam_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("animals.id"), nullable=True, index=True)
     check_date: Mapped[date] = mapped_column(Date, nullable=False)
     method_id: Mapped[int] = mapped_column(ForeignKey("pregnancy_check_methods.id"), nullable=False)
     result_id: Mapped[int] = mapped_column(ForeignKey("pregnancy_results.id"), nullable=False)
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     breeding_event = relationship("BreedingEvent")
+    dam = relationship("Animal", foreign_keys=[dam_id])
     method = relationship("PregnancyCheckMethod")
     result = relationship("PregnancyResult")

@@ -343,15 +343,16 @@ class HealthEventReportRead(BaseModel):
 
 
 class PregnancyCheckResultRead(BaseModel):
-    breeding_event_id: int
+    breeding_event_id: int | None = None
     animal_id: uuid.UUID
     tag_number: str
     name: str | None = None
-    service_date: date
+    service_date: date | None = None
     check_date: date
     method_name: str
     result_name: str
     is_suspicious: bool
+    is_pregnancy_loss: bool = False
     note: str | None = None
 
 

@@ -103,15 +103,25 @@ def calculate_expected_calving_date(service_date: date) -> date:
     return service_date + timedelta(days=AVERAGE_GESTATION_DAYS)
 
 
-def _validate_pregnancy_check_date(db: Session, check: PregnancyCheck) -> None:
-    event = db.get(BreedingEvent, check.breeding_event_id)
-    if event is not None:
+def _prepare_and_validate_pregnancy_check(db: Session, check: PregnancyCheck) -> None:
+    if check.breeding_event_id is not None:
+        event = db.get(BreedingEvent, check.breeding_event_id)
+        if event is None:
+            raise NotFoundError(f"BreedingEvent bulunamadi: {check.breeding_event_id}")
+        check.dam_id = event.dam_id
         require_date_order(event.service_date, "Tohumlama tarihi", check.check_date, "Gebelik kontrol tarihi")
+    elif check.dam_id is not None:
+        dam = db.get(Animal, check.dam_id)
+        if dam is None:
+            raise NotFoundError(f"Animal bulunamadi: {check.dam_id}")
+        require_date_order(dam.birth_date, "İneğin doğum tarihi", check.check_date, "Gebelik kontrol tarihi")
+    else:
+        raise DomainError("Aşım kaydı veya anne (hayvan) alanlarından en az biri seçilmelidir.")
 
 
 def create_pregnancy_check(db: Session, data: PregnancyCheckCreate) -> PregnancyCheck:
     check = PregnancyCheck(**data.model_dump())
-    _validate_pregnancy_check_date(db, check)
+    _prepare_and_validate_pregnancy_check(db, check)
     db.add(check)
     db.commit()
     db.refresh(check)
@@ -129,7 +139,7 @@ def update_pregnancy_check(db: Session, check_id: int, data: PregnancyCheckCreat
     check = get_pregnancy_check(db, check_id)
     for key, value in data.model_dump().items():
         setattr(check, key, value)
-    _validate_pregnancy_check_date(db, check)
+    _prepare_and_validate_pregnancy_check(db, check)
     db.commit()
     db.refresh(check)
     return check
@@ -141,11 +151,15 @@ def delete_pregnancy_check(db: Session, check_id: int) -> None:
     db.commit()
 
 
-def list_pregnancy_checks(db: Session, breeding_event_id: int | None = None) -> list[PregnancyCheck]:
+def list_pregnancy_checks(
+    db: Session, breeding_event_id: int | None = None, dam_id: uuid.UUID | None = None
+) -> list[PregnancyCheck]:
     stmt = select(PregnancyCheck)
     if breeding_event_id is not None:
         stmt = stmt.where(PregnancyCheck.breeding_event_id == breeding_event_id)
-    return list(db.scalars(stmt.order_by(PregnancyCheck.check_date)).all())
+    if dam_id is not None:
+        stmt = stmt.where(PregnancyCheck.dam_id == dam_id)
+    return list(db.scalars(stmt.order_by(PregnancyCheck.check_date.desc())).all())
 
 
 INBREEDING_CHECK_GENERATIONS = 4

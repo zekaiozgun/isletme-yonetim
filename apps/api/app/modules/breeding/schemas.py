@@ -38,11 +38,18 @@ class BreedingEventRead(BreedingEventCreate):
 
 
 class PregnancyCheckCreate(BaseModel):
-    breeding_event_id: int
+    breeding_event_id: int | None = None
+    dam_id: uuid.UUID | None = None
     check_date: date
     method_id: int
     result_id: int
     note: str | None = None
+
+    @model_validator(mode="after")
+    def validate_breeding_or_dam(self) -> "PregnancyCheckCreate":
+        if self.breeding_event_id is None and self.dam_id is None:
+            raise ValueError("Aşım kaydı veya anne (hayvan) alanlarından en az biri seçilmelidir.")
+        return self
 
 
 class PregnancyCheckRead(PregnancyCheckCreate):

@@ -187,3 +187,29 @@ def test_partition_is_exhaustive_and_disjoint(birth_date, last_breed, last_calvi
         "open",
         "suspicious",
     }
+
+
+class TestPregnancyLossAbortion:
+    def test_atik_check_on_breeding_event_closes_pregnancy_into_postpartum_wait(self) -> None:
+        cow = make_animal(date(2023, 1, 1))
+        breed = make_breed(TODAY - timedelta(days=150), event_id=42)
+        loss_date = TODAY - timedelta(days=10)
+        check = make_check("ATIK", note="Yavru attı")
+        check.check_date = loss_date
+
+        result = _classify_female(cow, breed, None, {42: check}, TODAY)
+        assert result.kind == "postpartum_waiting"
+        assert result.last_calving_date == loss_date
+        assert result.check_note == "Yavru attı"
+
+    def test_standalone_abortion_without_breeding_event_tracks_recovery(self) -> None:
+        cow = make_animal(date(2024, 1, 1))
+        recent_loss = TODAY - timedelta(days=15)
+        result_wait = _classify_female(cow, None, date(2026, 1, 1), {}, TODAY, last_abortion=recent_loss)
+        assert result_wait.kind == "postpartum_waiting"
+        assert result_wait.last_calving_date == recent_loss
+
+        older_loss = TODAY - timedelta(days=POSTPARTUM_WAIT_DAYS + 5)
+        result_ready = _classify_female(cow, None, date(2025, 6, 1), {}, TODAY, last_abortion=older_loss)
+        assert result_ready.kind == "candidate_postpartum"
+        assert result_ready.last_calving_date == older_loss
