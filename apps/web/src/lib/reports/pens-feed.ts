@@ -33,7 +33,7 @@ export const pensFeedReports: ReportConfig[] = [
     slug: 'feed-stock-status',
     title: 'Yem Stok Durumu',
     description:
-      'Yem ürünü bazında toplam alım, tüketim, mevcut stok (kg) ve ağırlıklı ortalama maliyetle hesaplanan stok değeri (TL).',
+      'Yem ürünü bazında toplam alım, tüketim, mevcut stok (kg) ve ağırlıklı ortalama maliyetle hesaplanan stok değeri (TL). Yem tükendiğinde stok sıfırlanır, eksiye düşmez; tükenen (0 kg) kalemler vurgulu.',
     endpoint: '/reports/feed-stock-status',
     group: 'Padok ve Yem',
     singleDate: true,
@@ -46,7 +46,7 @@ export const pensFeedReports: ReportConfig[] = [
       { key: 'avg_cost_per_kg_try', label: 'Ort. Maliyet (TL/kg)', format: formatCurrency, width: 'narrow' },
       { key: 'stock_value_try', label: 'Stok Değeri (TL)', format: formatCurrency, width: 'narrow' },
     ],
-    rowHighlight: (row) => typeof row.stock_kg === 'number' && row.stock_kg < 0,
+    rowHighlight: (row) => typeof row.stock_kg === 'number' && row.stock_kg <= 0,
   },
   {
     slug: 'feed-daily-cost',

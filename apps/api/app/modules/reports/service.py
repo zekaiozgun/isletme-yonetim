@@ -1586,11 +1586,25 @@ def list_feed_consumption(db: Session, start_date: date, end_date: date) -> list
     return rows
 
 
+def _compute_non_negative_stock_kg(
+    purchases_by_date: dict[date, float],
+    consumed_by_date: dict[date, float],
+) -> float:
+    """SAF hesaplama (DB erisimi yok, bkz. tests/test_feed_stock.py):
+    Alim ve gunluk tuketimleri kronolojik sirayla isler. Yem tukendiginde
+    stok 0'da durur, asla eksiye gecmez; sonradan gelen yeni alim eski
+    teorik acikla eritilmeden 0'dan baslayarak stoga eklenir."""
+    stock_kg = 0.0
+    for dt in sorted(set(purchases_by_date) | set(consumed_by_date)):
+        stock_kg += purchases_by_date.get(dt, 0.0)
+        stock_kg = max(0.0, stock_kg - consumed_by_date.get(dt, 0.0))
+    return stock_kg
+
+
 def list_feed_stock_status(db: Session, as_of_date: date | None = None) -> list[FeedStockStatusRead]:
-    """Her yem urunu icin: toplam alim - toplam tuketim (TUM rasyon
-    donemlerinden turetilir) = mevcut stok. Agirlikli ortalama birim
-    maliyetle (bkz. _feed_avg_cost_per_kg) carpilarak stok degeri (TL) de
-    hesaplanir - hicbiri saklanmaz (Anayasa m.5)."""
+    """Her yem urunu icin kronolojik (eksiye dusmeyen) mevcut stok ve
+    agirlikli ortalama maliyetle hesaplanan stok degeri (TL). Yem tukendiginde
+    stok 0 kg'da durur, eksi bakiye olusmaz (Anayasa m.5)."""
     as_of_date = as_of_date or today_istanbul()
     rows: list[FeedStockStatusRead] = []
 
@@ -1602,7 +1616,12 @@ def list_feed_stock_status(db: Session, as_of_date: date | None = None) -> list[
             .options(joinedload(FeedPurchase.unit))
             .where(FeedPurchase.feed_item_id == feed_item.id, FeedPurchase.purchase_date <= as_of_date)
         ).all()
-        total_purchased_kg = sum(_to_kg(p.quantity, p.unit.code) for p in purchases)
+        purchases_by_date: dict[date, float] = {}
+        total_purchased_kg = 0.0
+        for p in purchases:
+            kg = _to_kg(p.quantity, p.unit.code)
+            total_purchased_kg += kg
+            purchases_by_date[p.purchase_date] = purchases_by_date.get(p.purchase_date, 0.0) + kg
 
         ration_items = db.scalars(
             select(RationItem)
@@ -1615,6 +1634,7 @@ def list_feed_stock_status(db: Session, as_of_date: date | None = None) -> list[
             .where(RationItem.feed_item_id == feed_item.id, PenRation.start_date <= as_of_date)
         ).unique().all()
 
+        consumed_by_date: dict[date, float] = {}
         total_consumed_kg = 0.0
         pens_seen: dict[int, list[PenAssignment]] = {}
         for item in ration_items:
@@ -1626,12 +1646,16 @@ def list_feed_stock_status(db: Session, as_of_date: date | None = None) -> list[
                 pens_seen.update(_assignments_by_pen(db, {ration.pen_id}))
             headcounts = _daily_headcounts_scoped(pens_seen[ration.pen_id], ration.start_date, overlap_end, item.scope.code)
             per_animal_kg = _to_kg(item.daily_quantity_per_animal, item.unit.code)
-            total_consumed_kg += sum(per_animal_kg * count for count in headcounts.values())
+            for dt, count in headcounts.items():
+                day_kg = per_animal_kg * count
+                if day_kg > 0:
+                    total_consumed_kg += day_kg
+                    consumed_by_date[dt] = consumed_by_date.get(dt, 0.0) + day_kg
 
         if total_purchased_kg == 0 and total_consumed_kg == 0:
             continue
 
-        stock_kg = total_purchased_kg - total_consumed_kg
+        stock_kg = _compute_non_negative_stock_kg(purchases_by_date, consumed_by_date)
         avg_cost = _feed_avg_cost_per_kg(db, feed_item.id, as_of_date)
         stock_value_try = (Decimal(str(stock_kg)) * avg_cost) if avg_cost is not None else None
 
