@@ -8,6 +8,7 @@ GÜVENLİK İLKESİ:
   tartım, üreme, sağlık, yem/rasyon ve özet rakamlar) döndürülür.
 """
 
+import re
 import uuid
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -15,7 +16,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.date_utils import today_istanbul
@@ -39,9 +40,84 @@ SENSITIVE_KEYS = frozenset(
         "password_hash",
         "email",
         "phone",
+        "tax_no",
+        "address",
+        "token_version",
         "source_farm_name",
     }
 )
+
+MAX_SQL_ROWS = 100
+
+ALLOWED_SQL_TABLES = frozenset(
+    {
+        "animal_evaluations",
+        "animal_statuses",
+        "animals",
+        "birth_types",
+        "breeding_events",
+        "breeds",
+        "death_reasons",
+        "deaths",
+        "diseases",
+        "disposal_methods",
+        "dosage_units",
+        "entry_sources",
+        "evaluation_directions",
+        "evaluation_priorities",
+        "evaluation_reasons",
+        "exchange_rates",
+        "expense_categories",
+        "feed_items",
+        "feed_purchases",
+        "feed_types",
+        "feed_units",
+        "genders",
+        "general_expenses",
+        "growth_valuation_checkpoints",
+        "health_event_medications",
+        "health_event_types",
+        "health_events",
+        "horn_statuses",
+        "litter_types",
+        "medication_types",
+        "medications",
+        "pen_assignment_reasons",
+        "pen_assignments",
+        "pen_rations",
+        "pen_types",
+        "pens",
+        "pregnancy_check_methods",
+        "pregnancy_checks",
+        "pregnancy_results",
+        "ration_item_scopes",
+        "ration_items",
+        "sale_types",
+        "sales",
+        "semen_batches",
+        "service_methods",
+        "sires",
+        "weighing_methods",
+        "weight_records",
+    }
+)
+
+FORBIDDEN_SQL_KEYWORDS = re.compile(
+    r"\b(insert|update|delete|drop|alter|truncate|create|replace|grant|revoke|"
+    r"copy|execute|exec|call|do|set|reset|vacuum|analyze|lock|listen|notify|"
+    r"prepare|deallocate|into|pg_read_file|pg_ls_dir|lo_import|lo_export|dblink)\b",
+    re.IGNORECASE,
+)
+
+FORBIDDEN_SQL_IDENTIFIERS = re.compile(
+    r"\b(users|audit_logs|buyers|source_farms|alembic_version|information_schema|"
+    r"pg_catalog|pg_class|pg_tables|pg_roles|pg_user|pg_shadow|pg_stat_\w+|"
+    r"password|password_hash|token_version|buyer_name|source_farm_name|tax_no|phone|address)\b",
+    re.IGNORECASE,
+)
+
+_CTE_NAME_RE = re.compile(r"(?:\bwith\b|,)\s*([a-z_][a-z0-9_]*)\s+as\s*\(", re.IGNORECASE)
+_TABLE_REF_RE = re.compile(r"\b(?:from|join)\s+(?:([a-z_][a-z0-9_]*)\.)?([a-z_][a-z0-9_]*)\b", re.IGNORECASE)
 
 
 def _to_plain(obj: Any) -> Any:
@@ -577,6 +653,70 @@ def tool_check_animal_kinship(db: Session, args: dict[str, Any]) -> tuple[dict[s
     }, links
 
 
+def _validate_readonly_sql(raw_sql: str) -> str:
+    """Yalnizca tek bir salt okunur SELECT/WITH sorgusuna ve izin verilen
+    anonim suru tablolarina izin verir; hassas tablo/sutun ve yazma
+    komutlarini kod seviyesinde reddeder."""
+    sql = (raw_sql or "").strip()
+    if not sql:
+        raise ValueError("Boş SQL sorgusu çalıştırılamaz.")
+    if sql.endswith(";"):
+        sql = sql[:-1].strip()
+    if ";" in sql:
+        raise ValueError("Birden fazla SQL ifadesi çalıştırılamaz.")
+    if "--" in sql or "/*" in sql or "*/" in sql:
+        raise ValueError("SQL yorum işaretleri güvenlik nedeniyle desteklenmiyor.")
+    if not re.match(r"^(select|with)\b", sql, re.IGNORECASE):
+        raise ValueError("Yalnızca salt okunur SELECT sorgularına izin verilir.")
+    if FORBIDDEN_SQL_KEYWORDS.search(sql):
+        raise ValueError("Yalnızca salt okunur sorgulara izin verilir; yazma/sistem komutları engellendi.")
+    if FORBIDDEN_SQL_IDENTIFIERS.search(sql):
+        raise ValueError("Kullanıcı, log, alıcı veya kaynak işletme verileri gizlilik nedeniyle sorgulanamaz.")
+
+    cte_names = {m.group(1).lower() for m in _CTE_NAME_RE.finditer(sql)}
+    for schema_name, table_name in _TABLE_REF_RE.findall(sql):
+        schema_clean = (schema_name or "").lower()
+        table_clean = table_name.lower()
+        if schema_clean and schema_clean != "public":
+            raise ValueError(f"İzin verilmeyen şema: {schema_clean}")
+        if table_clean in cte_names:
+            continue
+        if table_clean not in ALLOWED_SQL_TABLES:
+            raise ValueError(f"Bu tablo salt okunur analiz kapsamında değil: {table_clean}")
+    return sql
+
+
+def tool_run_readonly_sql(db: Session, args: dict[str, Any]) -> tuple[dict[str, Any], list[SuggestedLink]]:
+    raw_sql = str(args.get("sql") or "")
+    try:
+        clean_sql = _validate_readonly_sql(raw_sql)
+    except ValueError as exc:
+        return {"error": str(exc)}, []
+
+    try:
+        with db.begin_nested():
+            if db.bind is not None and db.bind.dialect.name == "postgresql":
+                db.execute(text("SET LOCAL TRANSACTION READ ONLY"))
+                db.execute(text("SET LOCAL statement_timeout = '3000'"))
+            result = db.execute(text(clean_sql))
+            columns = list(result.keys())
+            fetched = result.fetchmany(MAX_SQL_ROWS + 1)
+            truncated = len(fetched) > MAX_SQL_ROWS
+            rows = [
+                _to_plain({col: val for col, val in zip(columns, row)})
+                for row in fetched[:MAX_SQL_ROWS]
+            ]
+    except Exception as exc:
+        return {"error": f"SQL sorgusu çalıştırılamadı: {str(exc)[:220]}"}, []
+
+    return {
+        "row_count": len(rows),
+        "truncated": truncated,
+        "columns": [c for c in columns if c not in SENSITIVE_KEYS],
+        "rows": rows,
+    }, []
+
+
 TOOL_HANDLERS = {
     "get_herd_overview": tool_get_herd_overview,
     "search_animal_detail": tool_search_animal_detail,
@@ -588,6 +728,7 @@ TOOL_HANDLERS = {
     "get_herd_exits_and_flow_report": tool_get_herd_exits_and_flow_report,
     "get_genetic_and_performance_report": tool_get_genetic_and_performance_report,
     "get_financial_summary": tool_get_financial_summary,
+    "run_readonly_sql": tool_run_readonly_sql,
 }
 
 
@@ -694,6 +835,36 @@ GEMINI_FUNCTION_DECLARATIONS: list[dict[str, Any]] = [
                     "description": "Kaç gün geriye gidileceği (varsayılan 90, en fazla 730).",
                 }
             },
+        },
+    },
+    {
+        "name": "run_readonly_sql",
+        "description": (
+            "Özet raporlarda bulunmayan bireysel hayvan listeleri (küpe no, ölüm detayı, anne/baba, padok, tartım, sağlık, "
+            "gebelik kaybı vb.) veya özel çapraz analizler için PostgreSQL üzerinde salt okunur tek bir SELECT sorgusu çalıştırır "
+            "(en fazla 100 satır, gizlilik nedeniyle users/audit_logs/buyers/source_farms yasaktır). "
+            "Ana tablolar: animals(id,tag_number,name,birth_date,birth_type_id,mother_id,father_sire_id,breed_id,gender_id,status_id,status_date,death_reason_id,entry_date,entry_value,note), "
+            "animal_statuses(id,code,name) [AKTIF,OLDU,SATILDI,KESILDI,HATALI_GIRIS], "
+            "breeds(id,code,name), genders(id,code,name) [DISI,ERKEK], birth_types(id,code,name), "
+            "deaths(id,animal_id,death_date,death_reason_id,note), death_reasons(id,code,name), "
+            "sales(id,animal_id,sale_date,sale_type_id,sale_weight_kg,carcass_weight_kg,total_amount,note), sale_types(id,code,name), "
+            "breeding_events(id,dam_id,service_method_id,service_date,sire_animal_id,semen_batch_id,note), "
+            "pregnancy_checks(id,breeding_event_id,dam_id,check_date,method_id,result_id,note), pregnancy_results(id,code,name) [GEBE,BOS,SUPHELI,ATIK], "
+            "sires(id,registry_no,name,breed_id,animal_id), weight_records(id,animal_id,weigh_date,weight_kg), "
+            "health_events(id,animal_id,event_type_id,event_date,disease_id,cost,note), diseases(id,code,name), "
+            "pens(id,code,name,capacity), pen_assignments(id,animal_id,pen_id,assigned_date,removed_date), "
+            "feed_items(id,name), feed_purchases(id,feed_item_id,purchase_date,quantity,unit_id,total_cost), general_expenses(id,expense_date,category_id,amount,note). "
+            "Gerçek hayvan sorgularında HATALI_GIRIS durumunu hariç tut."
+        ),
+        "parameters": {
+            "type": "OBJECT",
+            "properties": {
+                "sql": {
+                    "type": "STRING",
+                    "description": "PostgreSQL salt okunur tek bir SELECT (veya WITH ... SELECT) sorgusu. Yorum (--, /*) veya noktalı virgül içermemelidir.",
+                }
+            },
+            "required": ["sql"],
         },
     },
 ]

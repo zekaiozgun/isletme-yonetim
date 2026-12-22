@@ -185,3 +185,46 @@ def test_ai_ask_tool_calling_roundtrip(monkeypatch) -> None:
             assert mock_call.call_count == 2
     finally:
         get_settings.cache_clear()
+
+
+def test_readonly_sql_allows_safe_herd_queries_and_ctes() -> None:
+    from app.modules.ai_assistant.tools import _validate_readonly_sql
+
+    q1 = (
+        "SELECT a.tag_number, d.death_date, dr.name "
+        "FROM animals a "
+        "JOIN deaths d ON d.animal_id = a.id "
+        "LEFT JOIN death_reasons dr ON dr.id = d.death_reason_id;"
+    )
+    assert _validate_readonly_sql(q1).startswith("SELECT a.tag_number")
+
+    q2 = (
+        "WITH dead_calves AS ("
+        "  SELECT animal_id, death_date FROM deaths"
+        ") SELECT a.tag_number, dc.death_date FROM dead_calves dc JOIN animals a ON a.id = dc.animal_id"
+    )
+    assert _validate_readonly_sql(q2).startswith("WITH dead_calves")
+
+
+def test_readonly_sql_blocks_writes_comments_and_sensitive_tables() -> None:
+    from app.modules.ai_assistant.tools import _validate_readonly_sql
+
+    blocked_queries = [
+        "DELETE FROM animals",
+        "UPDATE animals SET name = 'x'",
+        "INSERT INTO deaths VALUES (1)",
+        "DROP TABLE animals",
+        "SELECT * FROM users",
+        "SELECT * FROM audit_logs",
+        "SELECT * FROM buyers",
+        "SELECT * FROM source_farms",
+        "SELECT * FROM information_schema.tables",
+        "SELECT * FROM pg_catalog.pg_tables",
+        "SELECT tag_number FROM animals; DROP TABLE animals",
+        "SELECT tag_number FROM animals -- comment",
+        "SELECT tag_number FROM animals /* block */",
+        "SELECT * FROM nonexistent_secret_table",
+    ]
+    for sql in blocked_queries:
+        with pytest.raises(ValueError):
+            _validate_readonly_sql(sql)
