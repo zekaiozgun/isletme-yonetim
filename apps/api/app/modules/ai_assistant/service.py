@@ -35,6 +35,54 @@ KESİN KURALLAR:
 6. Sağlık kayıtlarında veteriner teşhisi koyma, yalnızca sistemde kayıtlı hastalık/tedavi/arınma bilgilerini özetle."""
 
 
+_CACHED_MODEL: str | None = None
+
+DEFAULT_FALLBACK_MODELS = (
+    "gemini-2.5-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-flash-latest",
+    "gemini-2.5-flash",
+)
+
+
+def _discover_available_models(api_key: str) -> list[str]:
+    """Statik model adları 404 verirse Google AI Studio'nun bu anahtar için
+    açtığı canlı model listesini sorgular ve generateContent destekleyen
+    Flash modellerini önceliklendirir."""
+    req = urlrequest.Request(
+        f"{GEMINI_API_BASE}?pageSize=100",
+        method="GET",
+        headers={"x-goog-api-key": api_key},
+    )
+    try:
+        with urlrequest.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        logger.warning("Gemini model listesi sorgulanamadi: %s", exc)
+        return []
+
+    flash_models: list[str] = []
+    other_models: list[str] = []
+    for item in payload.get("models") or []:
+        methods = item.get("supportedGenerationMethods") or []
+        if "generateContent" not in methods:
+            continue
+        raw_name = str(item.get("name") or "")
+        short_name = raw_name.removeprefix("models/").strip()
+        if not short_name:
+            continue
+        lower = short_name.lower()
+        if any(skip in lower for skip in ("embedding", "imagen", "veo", "lyria", "tts", "audio", "transcribe", "live")):
+            continue
+        if "flash" in lower:
+            flash_models.append(short_name)
+        else:
+            other_models.append(short_name)
+    flash_models.sort(reverse=True)
+    return flash_models + other_models
+
+
 def _call_gemini(
     api_key: str,
     model: str,
@@ -64,26 +112,19 @@ def _call_gemini(
         return json.loads(resp.read().decode("utf-8"))
 
 
-def _call_gemini_with_fallback(
+def _try_models(
     api_key: str,
-    preferred_model: str,
+    candidates: list[str],
     contents: list[dict[str, Any]],
-) -> dict[str, Any]:
-    candidates: list[str] = []
-    for name in (preferred_model, "gemini-2.5-flash", "gemini-2.0-flash"):
-        clean = (name or "").strip()
-        if clean and clean not in candidates:
-            candidates.append(clean)
-
-    last_http_error: urlerror.HTTPError | None = None
+) -> tuple[dict[str, Any] | None, str | None, urlerror.HTTPError | None]:
+    last_404: urlerror.HTTPError | None = None
     for model in candidates:
         try:
-            return _call_gemini(api_key, model, contents)
+            return _call_gemini(api_key, model, contents), model, None
         except urlerror.HTTPError as exc:
-            last_http_error = exc
-            # Model adı bulunamadıysa bir sonraki ücretsiz modele geç.
             if exc.code == 404:
-                logger.warning("Gemini modeli bulunamadi (%s), yedek modele geciliyor.", model)
+                last_404 = exc
+                logger.warning("Gemini modeli bulunamadi (%s), sonraki modele geciliyor.", model)
                 continue
             if exc.code == 429:
                 raise HTTPException(
@@ -96,7 +137,7 @@ def _call_gemini_with_fallback(
                     detail="Yapay zeka API anahtarı doğrulanamadı. Render ortam ayarlarındaki GEMINI_API_KEY değerini kontrol edin.",
                 ) from exc
             body = exc.read().decode("utf-8", errors="ignore")[:300]
-            logger.error("Gemini API HTTP %s: %s", exc.code, body)
+            logger.error("Gemini API HTTP %s (%s): %s", exc.code, model, body)
             raise HTTPException(
                 status_code=502,
                 detail="Yapay zeka servisinden geçici bir hata döndü. Lütfen tekrar deneyin.",
@@ -107,8 +148,35 @@ def _call_gemini_with_fallback(
                 status_code=504,
                 detail="Yapay zeka servisine şu an ulaşılamadı. Lütfen birkaç saniye sonra tekrar deneyin.",
             ) from exc
+    return None, None, last_404
 
-    logger.error("Hicbir Gemini modeli calismadi: %s", last_http_error)
+
+def _call_gemini_with_fallback(
+    api_key: str,
+    preferred_model: str,
+    contents: list[dict[str, Any]],
+) -> dict[str, Any]:
+    global _CACHED_MODEL
+
+    candidates: list[str] = []
+    for name in (_CACHED_MODEL, preferred_model, *DEFAULT_FALLBACK_MODELS):
+        clean = (name or "").strip()
+        if clean and clean not in candidates:
+            candidates.append(clean)
+
+    result, used_model, last_404 = _try_models(api_key, candidates, contents)
+    if result is not None:
+        _CACHED_MODEL = used_model
+        return result
+
+    discovered = [m for m in _discover_available_models(api_key) if m not in candidates][:8]
+    if discovered:
+        result, used_model, last_404 = _try_models(api_key, discovered, contents)
+        if result is not None:
+            _CACHED_MODEL = used_model
+            return result
+
+    logger.error("Hicbir Gemini modeli calismadi: %s", last_404)
     raise HTTPException(
         status_code=502,
         detail="Uygun yapay zeka modeline erişilemedi. Lütfen daha sonra tekrar deneyin.",
