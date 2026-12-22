@@ -83,6 +83,28 @@ def _date_window(days: int) -> tuple[date, date]:
 # --- Araç Fonksiyonları (Her biri (veri, önerilen_linkler) döndürür) ---
 
 
+def _calving_interval_summary(db: Session) -> dict[str, Any]:
+    rows = report_service.list_calving_intervals(db)
+    summary = next((r for r in rows if r.is_summary), None)
+    dam_rows = [r for r in rows if not r.is_summary]
+    valid_rows = [r for r in dam_rows if r.is_valid_interval]
+    invalid_count = len(dam_rows) - len(valid_rows)
+    if summary is None:
+        note = (
+            "Yazılımda Yavrulama Aralığı (Calving Interval) hesaplaması mevcuttur; "
+            "ancak şu an sürünüzde en az iki normal doğumu tamamlanmış inek bulunmadığı için "
+            "ortalama henüz oluşmamıştır. İlk normal ikinci doğumlar kaydedildiğinde otomatik hesaplanacaktır."
+        )
+    else:
+        note = f"{len(valid_rows)} geçerli ineğin son iki normal doğumu üzerinden hesaplanmıştır."
+    return {
+        "average_calving_interval_days": summary.interval_days if summary else None,
+        "valid_cow_count": len(valid_rows),
+        "invalid_excluded_count": invalid_count,
+        "note": note,
+    }
+
+
 def tool_get_herd_overview(db: Session, _args: dict[str, Any]) -> tuple[dict[str, Any], list[SuggestedLink]]:
     dashboard = report_service.get_dashboard_summary(db)
     inventory = report_service.get_herd_inventory(db)
@@ -91,6 +113,7 @@ def tool_get_herd_overview(db: Session, _args: dict[str, Any]) -> tuple[dict[str
     data = {
         "as_of_date": today_istanbul().isoformat(),
         "dashboard_summary": _to_plain(dashboard),
+        "calving_interval_summary": _calving_interval_summary(db),
         "herd_inventory": _to_plain(inventory),
         "herd_status_summary": _to_plain(status_summary),
         "pen_occupancy": _to_plain(pens),
@@ -241,16 +264,23 @@ def tool_get_breeding_and_pregnancy_report(
 ) -> tuple[dict[str, Any], list[SuggestedLink]]:
     bred = report_service.list_bred_animals(db)
     candidates = report_service.list_breeding_candidates(db)
+    start, end = _date_window(365)
+    recent_checks = report_service.list_pregnancy_check_results(db, start, end)
+    pregnancy_losses = [c for c in recent_checks if c.is_pregnancy_loss]
     data = {
         "as_of_date": today_istanbul().isoformat(),
         "bred_animals_count": len(bred),
         "bred_animals": _to_plain(bred[:40]),
         "breeding_candidates_count": len(candidates),
         "breeding_candidates": _to_plain(candidates[:30]),
+        "calving_interval_summary": _calving_interval_summary(db),
+        "recent_pregnancy_losses_365d_count": len(pregnancy_losses),
+        "recent_pregnancy_losses_365d": _to_plain(pregnancy_losses[:25]),
     }
     links = [
         SuggestedLink(label="Gebe / Tohumlanmış Hayvanlar", href="/reports/bred-animals"),
-        SuggestedLink(label="Tohumlama Adayları", href="/reports/breeding-candidates"),
+        SuggestedLink(label="Gebelik Kontrol Sonuçları ve Kayıplar", href="/reports/pregnancy-check-results"),
+        SuggestedLink(label="Yavrulama Aralığı Raporu", href="/reports/calving-intervals"),
     ]
     return data, links
 
@@ -601,7 +631,7 @@ GEMINI_FUNCTION_DECLARATIONS: list[dict[str, Any]] = [
     },
     {
         "name": "get_breeding_and_pregnancy_report",
-        "description": "Gebe veya tohumlanmış hayvanları, tahmini doğum tarihlerini ve tohumlama yaşına gelmiş aday dişileri getirir.",
+        "description": "Gebe veya tohumlanmış hayvanları, tahmini doğum tarihlerini, tohumlama adaylarını, ortalama buzağılama aralığını (calving interval) ve son 1 yıldaki gebelik kayıplarını (atık / ölü doğum) getirir.",
         "parameters": {"type": "OBJECT", "properties": {}},
     },
     {
