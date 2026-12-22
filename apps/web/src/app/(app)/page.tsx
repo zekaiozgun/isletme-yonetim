@@ -86,10 +86,10 @@ export default function Home() {
   return (
     <div className="space-y-6">
       {/* Üst karşılama bandı + etçi damızlık boğa görseli */}
-      <section className="relative overflow-hidden rounded-2xl border border-[#cbd9ea] bg-[#eaf1f8] p-5 sm:p-6">
+      <section className="relative overflow-hidden rounded-2xl border border-[#cbd9ea] bg-[#eaf1f8] p-5 sm:min-h-[168px] sm:p-6">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 right-0 w-full select-none sm:w-2/3 lg:w-1/2"
+          className="pointer-events-none absolute inset-y-1 right-1 w-full select-none sm:inset-y-1.5 sm:right-3 sm:w-1/2 lg:w-[44%]"
         >
           <Image
             src="/hero-bull.webp"
@@ -97,9 +97,9 @@ export default function Home() {
             fill
             priority
             unoptimized
-            className="object-cover object-right opacity-40 mix-blend-multiply sm:opacity-95"
+            className="object-contain object-right opacity-30 mix-blend-multiply sm:opacity-95"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/80 to-transparent sm:via-[#eaf1f8]/40" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/55 to-transparent sm:via-[#eaf1f8]/25" />
         </div>
 
         <div className="relative z-10 max-w-2xl space-y-4">
