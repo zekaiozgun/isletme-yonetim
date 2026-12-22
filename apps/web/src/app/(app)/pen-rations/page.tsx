@@ -35,7 +35,7 @@ export default async function PenRationsPage({
         <h1 className="text-xl font-semibold text-slate-900">Padok Rasyonları</h1>
         <Link
           href="/pen-rations/new"
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
         >
           + Yeni Rasyon
         </Link>
@@ -70,7 +70,7 @@ export default async function PenRationsPage({
         </div>
         <button
           type="submit"
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700"
+          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
         >
           Filtrele
         </button>

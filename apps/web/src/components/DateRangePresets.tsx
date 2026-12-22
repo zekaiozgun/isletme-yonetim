@@ -48,7 +48,7 @@ export function DateRangePresets({ currentStart, currentEnd }: { currentStart?: 
             href={buildHref(preset)}
             className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
               active
-                ? 'bg-slate-900 text-white'
+                ? 'bg-[#0f2942] text-white'
                 : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
             }`}
           >

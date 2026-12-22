@@ -67,7 +67,7 @@ export function TableSearch({
             placeholder={placeholder}
             className="min-h-[44px] w-full max-w-sm rounded border border-slate-300 px-3 py-2 text-base text-slate-900 focus:border-slate-500 focus:outline-none sm:min-h-0 sm:py-1.5 sm:text-sm"
           />
-          <button type="submit" className="min-h-[44px] rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 sm:min-h-0 sm:px-3 sm:py-1.5">
+          <button type="submit" className="min-h-[44px] rounded-lg bg-[#0f2942] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1a3c5e] sm:min-h-0 sm:px-3 sm:py-1.5">
             Ara
           </button>
           {actions}

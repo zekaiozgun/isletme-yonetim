@@ -199,7 +199,7 @@ export function ReportsHubClient({ groups }: { groups: ReportHubGroup[] }) {
           onClick={() => setSelectedGroup('Tümü')}
           className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition ${
             selectedGroup === 'Tümü'
-              ? 'bg-slate-900 text-white'
+              ? 'bg-[#0f2942] text-white'
               : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
           }`}
         >
@@ -212,7 +212,7 @@ export function ReportsHubClient({ groups }: { groups: ReportHubGroup[] }) {
             onClick={() => setSelectedGroup(g.group)}
             className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition ${
               selectedGroup === g.group
-                ? 'bg-slate-900 text-white'
+                ? 'bg-[#0f2942] text-white'
                 : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
             }`}
           >

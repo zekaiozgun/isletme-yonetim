@@ -122,7 +122,7 @@ export async function ResourceTable({ resource, rows }: { resource: ResourceConf
                 {resource.slug === 'animals' && (
                   <Link
                     href={`/animals/${row.id}/profile`}
-                    className="flex min-h-[38px] flex-1 items-center justify-center rounded-lg bg-slate-900 px-3 text-xs font-medium text-white active:bg-slate-700"
+                    className="flex min-h-[38px] flex-1 items-center justify-center rounded-lg bg-[#0f2942] px-3 text-xs font-medium text-white active:bg-[#1a3c5e]"
                   >
                     Profil
                   </Link>

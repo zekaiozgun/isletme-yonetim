@@ -13,7 +13,7 @@ export function HomeQuickSearchButton() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-[44px] w-full max-w-md items-center gap-2.5 rounded-xl border border-slate-300/90 bg-white/95 px-3.5 py-2.5 text-left text-sm text-slate-500 shadow-2xs transition-colors hover:border-slate-400 hover:bg-white active:bg-slate-50"
+        className="flex min-h-[44px] w-full max-w-md items-center gap-2.5 rounded-xl border border-[#cbd9ea] bg-white/95 px-3.5 py-2.5 text-left text-sm text-slate-500 shadow-2xs transition-colors hover:border-emerald-500/60 hover:bg-white active:bg-slate-50"
       >
         <svg
           viewBox="0 0 24 24"
@@ -22,7 +22,7 @@ export function HomeQuickSearchButton() {
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
-          className="h-4 w-4 shrink-0 text-slate-400"
+          className="h-4 w-4 shrink-0 text-emerald-600"
         >
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.3-4.3" />

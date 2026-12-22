@@ -5,20 +5,20 @@ import { HomeQuickSearchButton } from '@/components/HomeQuickSearchButton';
 interface QuickAction {
   href: string;
   label: string;
-  accent?: boolean;
+  tone?: 'primary' | 'soft' | 'neutral';
 }
 
 interface SectionCard {
   href: string;
   title: string;
   description: string;
-  focal?: boolean;
+  cardClass: string;
   subLinks?: { href: string; label: string }[];
 }
 
 const QUICK_ACTIONS: QuickAction[] = [
-  { href: '/animals/new', label: '+ Doğum / Yeni Hayvan', accent: true },
-  { href: '/health-events/new', label: '+ Sağlık' },
+  { href: '/animals/new', label: '+ Doğum / Yeni Hayvan', tone: 'primary' },
+  { href: '/health-events/new', label: '+ Sağlık', tone: 'soft' },
   { href: '/weight-records/new', label: '+ Tartım' },
   { href: '/breeding-events/new', label: '+ Tohumlama' },
   { href: '/pen-assignments/new', label: '+ Padok' },
@@ -30,22 +30,25 @@ const SECTION_CARDS: SectionCard[] = [
     href: '/dashboard',
     title: 'Günlük Özet',
     description: 'Bugün dikkat gerekenler, padok doluluk ve sürü durumu.',
-    focal: true,
+    cardClass: 'border-emerald-300 border-l-4 border-l-emerald-600 bg-emerald-50/80 hover:border-emerald-400',
   },
   {
     href: '/animals',
     title: 'Hayvanlar',
     description: 'Aktif sürü listesi, küpe arama ve hayvan profilleri.',
+    cardClass: 'border-[#dce4ef] border-l-4 border-l-blue-700 bg-white hover:border-[#b9cce0]',
   },
   {
     href: '/reports',
     title: 'Rapor Merkezi',
     description: 'Favori raporlar, anlık arama, PDF ve Excel/CSV çıktıları.',
+    cardClass: 'border-[#dce4ef] border-l-4 border-l-violet-700 bg-white hover:border-[#b9cce0]',
   },
   {
     href: '/breeding-events',
     title: 'Üreme ve Sağlık',
     description: 'Tohumlama, gebelik kontrolü, tedavi ve aşı kayıtları.',
+    cardClass: 'border-[#dce4ef] border-l-4 border-l-rose-700 bg-white hover:border-[#b9cce0]',
     subLinks: [
       { href: '/breeding-events', label: 'Tohumlama' },
       { href: '/pregnancy-checks', label: 'Gebelik' },
@@ -56,6 +59,7 @@ const SECTION_CARDS: SectionCard[] = [
     href: '/pen-rations',
     title: 'Padok ve Yem',
     description: 'Padok rasyonları, yem alımları ve padok yerleşimi.',
+    cardClass: 'border-[#dce4ef] border-l-4 border-l-teal-700 bg-white hover:border-[#b9cce0]',
     subLinks: [
       { href: '/pen-rations', label: 'Rasyonlar' },
       { href: '/feed-purchases', label: 'Yem Alımı' },
@@ -66,6 +70,7 @@ const SECTION_CARDS: SectionCard[] = [
     href: '/sales',
     title: 'Satış, Ölüm ve Giderler',
     description: 'Sürüden çıkış kayıtları ve genel işletme giderleri.',
+    cardClass: 'border-[#dce4ef] border-l-4 border-l-amber-700 bg-white hover:border-[#b9cce0]',
     subLinks: [
       { href: '/sales', label: 'Satışlar' },
       { href: '/deaths', label: 'Ölümler' },
@@ -80,7 +85,7 @@ export default function Home() {
   return (
     <div className="space-y-6">
       {/* Üst karşılama bandı + etçi damızlık boğa görseli */}
-      <section className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-5 sm:p-6">
+      <section className="relative overflow-hidden rounded-2xl border border-[#cbd9ea] bg-[#eaf1f8] p-5 sm:p-6">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-y-0 right-0 w-full select-none sm:w-2/3 lg:w-1/2"
@@ -91,9 +96,9 @@ export default function Home() {
             fill
             priority
             unoptimized
-            className="object-cover object-right opacity-25 sm:opacity-85"
+            className="object-cover object-right opacity-25 mix-blend-multiply sm:opacity-90"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-50 via-slate-50/90 to-transparent sm:via-slate-50/55" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/90 to-transparent sm:via-[#eaf1f8]/55" />
         </div>
 
         <div className="relative z-10 max-w-xl space-y-4">
@@ -114,9 +119,11 @@ export default function Home() {
               key={action.href}
               href={action.href}
               className={`inline-flex min-h-[40px] items-center rounded-xl border px-3.5 py-2 text-sm font-medium shadow-2xs transition-colors ${
-                action.accent
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 active:bg-emerald-100'
-                  : 'border-slate-200 bg-white text-slate-800 hover:bg-slate-50 active:bg-slate-100'
+                action.tone === 'primary'
+                  ? 'border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700 active:bg-emerald-700'
+                  : action.tone === 'soft'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100 active:bg-emerald-100'
+                    : 'border-[#dce4ef] bg-white text-slate-800 hover:border-[#b9cce0] hover:bg-slate-50 active:bg-slate-100'
               }`}
             >
               {action.label}
@@ -132,11 +139,7 @@ export default function Home() {
           {SECTION_CARDS.map((card) => (
             <div
               key={card.href}
-              className={`flex flex-col justify-between rounded-xl border p-4 transition-colors ${
-                card.focal
-                  ? 'border-emerald-200 bg-emerald-50/50 hover:border-emerald-300'
-                  : 'border-slate-200 bg-white hover:border-slate-300'
-              }`}
+              className={`flex flex-col justify-between rounded-xl border p-4 shadow-2xs transition-colors ${card.cardClass}`}
             >
               <Link href={card.href} className="block">
                 <div className="flex items-center justify-between gap-2">
@@ -154,7 +157,7 @@ export default function Home() {
                     <Link
                       key={sub.href}
                       href={sub.href}
-                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                      className="rounded-lg bg-slate-100/90 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
                     >
                       {sub.label}
                     </Link>

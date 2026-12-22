@@ -10,8 +10,8 @@ export default function LoginPage() {
   const [state, formAction, pending] = useActionState<LoginFormState, FormData>(loginAction, null);
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-slate-50 px-4 py-16">
-      <div className="w-full max-w-sm rounded border border-slate-200 bg-white p-6 shadow-sm">
+    <div className="flex min-h-full items-center justify-center bg-[#f4f7fb] px-4 py-16">
+      <div className="w-full max-w-sm rounded-xl border border-[#dce4ef] border-t-4 border-t-[#0f2942] bg-white p-6 shadow-sm">
         <h1 className="mb-1 text-lg font-semibold text-slate-900">İşletme Yönetim</h1>
         <p className="mb-6 text-sm text-slate-500">Devam etmek için giriş yapın.</p>
 
@@ -37,7 +37,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={pending}
-            className="w-full rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+            className="w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50"
           >
             {pending ? 'Giriş yapılıyor...' : 'Giriş Yap'}
           </button>

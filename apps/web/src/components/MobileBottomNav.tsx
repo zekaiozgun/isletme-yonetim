@@ -120,13 +120,13 @@ export function MobileBottomNav() {
       {/* Sabit alt gezinme çubuğu */}
       <nav
         aria-label="Mobil alt menü"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#dce4ef] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden print:hidden"
       >
         <div className="grid h-16 grid-cols-5 items-center">
           <Link
             href="/"
             className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium ${
-              isHome ? 'text-slate-900' : 'text-slate-500'
+              isHome ? 'text-emerald-600' : 'text-slate-500'
             }`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isHome ? '2.2' : '1.8'} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -139,7 +139,7 @@ export function MobileBottomNav() {
           <Link
             href="/animals"
             className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium ${
-              isAnimals ? 'text-slate-900' : 'text-slate-500'
+              isAnimals ? 'text-emerald-600' : 'text-slate-500'
             }`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isAnimals ? '2.2' : '1.8'} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -155,7 +155,7 @@ export function MobileBottomNav() {
             aria-expanded={sheetOpen}
             className="flex flex-col items-center justify-center"
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-900 text-white shadow-md active:scale-95">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-600 text-white shadow-md shadow-emerald-900/20 active:scale-95 active:bg-emerald-700">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" className={`h-6 w-6 transition-transform ${sheetOpen ? 'rotate-45' : ''}`}>
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -165,7 +165,7 @@ export function MobileBottomNav() {
           <Link
             href="/reports"
             className={`flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium ${
-              isReports ? 'text-slate-900' : 'text-slate-500'
+              isReports ? 'text-emerald-600' : 'text-slate-500'
             }`}
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={isReports ? '2.2' : '1.8'} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
@@ -178,7 +178,7 @@ export function MobileBottomNav() {
           <button
             type="button"
             onClick={openDrawerMenu}
-            className="flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-slate-500 active:text-slate-900"
+            className="flex flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-medium text-slate-500 active:text-emerald-600"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-5 w-5">
               <path d="M4 7h16M4 12h16M4 17h16" />

@@ -222,7 +222,7 @@ export function ResourceForm({
             <button
               type="button"
               onClick={handleReviewClick}
-              className="min-h-[44px] flex-1 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 sm:min-h-0 sm:flex-none"
+              className="min-h-[44px] flex-1 rounded-lg bg-[#0f2942] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#1a3c5e] sm:min-h-0 sm:flex-none"
             >
               İncele ve Onayla
             </button>
@@ -230,7 +230,7 @@ export function ResourceForm({
             <button
               type="submit"
               disabled={pending || isRedirecting}
-              className="min-h-[44px] flex-1 rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50 sm:min-h-0 sm:flex-none"
+              className="min-h-[44px] flex-1 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-50 sm:min-h-0 sm:flex-none"
             >
               {pending || isRedirecting ? 'Kaydediliyor...' : requireConfirmation ? 'Onayla ve Kaydet' : submitLabel}
             </button>

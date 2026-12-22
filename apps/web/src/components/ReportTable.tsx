@@ -75,7 +75,7 @@ function GroupSummary({
     const entries = groupKey ? countsFor(rows, groupKey) : [];
     return (
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm print:mb-2">
-        <span className="rounded-full bg-slate-900 px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
+        <span className="rounded-full bg-[#0f2942] px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
         {entries.map(([value, count]) => (
           <span key={value} className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">
             {value}: {count}
@@ -97,7 +97,7 @@ function GroupSummary({
       {groupRows.map(({ key, label }, index) => (
         <div key={key} className="flex flex-wrap items-center gap-2">
           {index === 0 && (
-            <span className="rounded-full bg-slate-900 px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
+            <span className="rounded-full bg-[#0f2942] px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
           )}
           <span className="w-20 shrink-0 text-xs font-medium uppercase tracking-wide text-slate-400">{label}</span>
           {countsFor(rows, key).map(([value, count]) => (
@@ -110,7 +110,7 @@ function GroupSummary({
       {sumKey && (
         <div className="flex flex-wrap items-center gap-2">
           {groupRows.length === 0 && (
-            <span className="rounded-full bg-slate-900 px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
+            <span className="rounded-full bg-[#0f2942] px-3 py-1 font-medium text-white">Toplam: {rows.length}</span>
           )}
           <span className="w-20 shrink-0 text-xs font-medium uppercase tracking-wide text-slate-400">{sumKey.label}</span>
           <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-700">{sumKey.format(sumFor(rows, sumKey.key))}</span>

@@ -31,7 +31,7 @@ export function WeightAnimalFilter({ animals, selectedId }: { animals: AnimalOpt
           ))}
         </select>
       </div>
-      <button type="submit" className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+      <button type="submit" className="rounded-lg bg-[#0f2942] px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[#1a3c5e]">
         Filtrele
       </button>
     </form>

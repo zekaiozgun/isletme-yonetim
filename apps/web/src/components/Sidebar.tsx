@@ -15,21 +15,21 @@ export interface SidebarUser {
 
 function UserBadge({ user, onNavigate }: { user: SidebarUser; onNavigate?: () => void }) {
   return (
-    <div className="mb-4 flex items-center justify-between gap-2 rounded border border-slate-200 bg-white px-3 py-2">
+    <div className="mb-4 flex items-center justify-between gap-2 rounded-lg border border-[#24456b] bg-[#163656] px-3 py-2">
       <div className="min-w-0">
-        <div className="truncate text-sm font-medium text-slate-800">{user.fullName || user.username}</div>
-        {user.role === 'YONETICI' && <div className="text-xs text-slate-400">Yönetici</div>}
+        <div className="truncate text-sm font-medium text-white">{user.fullName || user.username}</div>
+        {user.role === 'YONETICI' && <div className="text-xs text-emerald-300">Yönetici</div>}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <Link
           href="/profile"
           onClick={onNavigate}
-          className="text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline"
+          className="text-xs font-medium text-slate-300 hover:text-white hover:underline"
         >
           Şifremi Değiştir
         </Link>
         <form action={logoutAction}>
-          <button type="submit" className="text-xs font-medium text-slate-500 hover:text-slate-800 hover:underline">
+          <button type="submit" className="text-xs font-medium text-slate-300 hover:text-white hover:underline">
             Çıkış
           </button>
         </form>
@@ -47,11 +47,11 @@ function NavLink({ href, label, isActive, onNavigate, indent }: { href: string; 
     <Link
       href={href}
       onClick={onNavigate}
-      className={`flex items-center gap-2 rounded px-2 py-1.5 text-sm ${indent ? 'pl-4 text-[13px]' : ''} ${
-        isActive ? 'bg-slate-200 font-semibold text-slate-900' : 'font-medium text-slate-700 hover:bg-slate-200'
+      className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm transition-colors ${indent ? 'pl-4 text-[13px]' : ''} ${
+        isActive ? 'bg-[#1e3a5f] font-semibold text-white' : 'font-medium text-slate-200 hover:bg-[#173554] hover:text-white'
       }`}
     >
-      {isActive && <span className="h-3.5 w-0.5 shrink-0 rounded-full bg-slate-900" />}
+      {isActive && <span className="h-4 w-0.5 shrink-0 rounded-full bg-emerald-400" />}
       <span className="truncate">{label}</span>
     </Link>
   );
@@ -93,11 +93,11 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder="Menüde ara..."
-        className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
+        className="w-full rounded-lg border border-[#24456b] bg-[#163656] px-2.5 py-1.5 text-sm text-white placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none"
       />
 
       {filteredQuickAccess.length > 0 && (
-        <div className="border-b border-slate-200 pb-5">
+        <div className="border-b border-[#1e3a5f] pb-5">
           <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Hızlı Erişim</div>
           <ul className="space-y-0.5">
             {filteredQuickAccess.map((item) => (
@@ -110,7 +110,7 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
       )}
 
       {matches('Kullanıcılar Büyüme Değerleme Çıpaları Yönetim') && (role === 'YONETICI' || matches('Büyüme Değerleme Çıpaları')) && (
-        <div className="border-b border-slate-200 pb-5">
+        <div className="border-b border-[#1e3a5f] pb-5">
           <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Yönetim</div>
           <ul className="space-y-0.5">
             {role === 'YONETICI' && matches('Kullanıcılar') && (
@@ -133,7 +133,7 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
       )}
 
       {filteredMainGroups.length > 0 && (
-        <div className="border-b border-slate-200 pb-5">
+        <div className="border-b border-[#1e3a5f] pb-5">
           <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">Ana Kayıtlar</div>
           <ul className="space-y-3">
             {filteredMainGroups.map((group) => (
@@ -162,7 +162,7 @@ function NavLinks({ onNavigate, role }: { onNavigate?: () => void; role: Sidebar
           <button
             type="button"
             onClick={() => setLookupsOpen((v) => !v)}
-            className="mb-1.5 flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-400 hover:text-slate-600"
+            className="mb-1.5 flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-slate-400 hover:text-slate-200"
           >
             <span>Tanımlar</span>
             <span className={`transition-transform ${shouldShowLookups ? 'rotate-180' : ''}`}>▾</span>
@@ -224,20 +224,20 @@ export function Sidebar({ user }: { user: SidebarUser }) {
   return (
     <>
       {/* Mobil üst çubuk */}
-      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 lg:hidden print:hidden">
+      <header className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[#1e3a5f] bg-[#0f2942] px-4 text-white lg:hidden print:hidden">
         <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => setOpenedOnPath(pathname)}
             aria-label="Menüyü aç"
             aria-expanded={open}
-            className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100"
+            className="-ml-1.5 flex h-10 w-10 items-center justify-center rounded-lg text-slate-200 hover:bg-[#1e3a5f]"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
               <path d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <Link href="/" className="truncate text-base font-semibold text-slate-900">
+          <Link href="/" className="truncate text-base font-semibold text-white">
             İşletme Yönetim
           </Link>
         </div>
@@ -245,9 +245,9 @@ export function Sidebar({ user }: { user: SidebarUser }) {
           type="button"
           onClick={() => setSearchOpen(true)}
           aria-label="Hızlı küpe ara"
-          className="flex h-10 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 active:bg-slate-100"
+          className="flex h-10 items-center gap-1.5 rounded-lg border border-emerald-300/60 bg-emerald-100 px-3 text-sm font-medium text-emerald-950 active:bg-emerald-200"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-slate-500">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 text-emerald-700">
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
@@ -266,19 +266,19 @@ export function Sidebar({ user }: { user: SidebarUser }) {
 
       {/* Mobil çekmece menü */}
       <nav
-        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform overflow-y-auto border-r border-slate-200 bg-slate-50 p-4 transition-transform duration-200 ease-in-out lg:hidden print:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform overflow-y-auto border-r border-[#1e3a5f] bg-[#0f2942] p-4 text-slate-200 transition-transform duration-200 ease-in-out lg:hidden print:hidden ${
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
         <div className="mb-6 flex items-center justify-between">
-          <Link href="/" onClick={() => setOpenedOnPath(null)} className="text-lg font-semibold text-slate-900">
+          <Link href="/" onClick={() => setOpenedOnPath(null)} className="text-lg font-semibold text-white">
             İşletme Yönetim
           </Link>
           <button
             type="button"
             onClick={() => setOpenedOnPath(null)}
             aria-label="Menüyü kapat"
-            className="flex h-8 w-8 items-center justify-center rounded text-slate-500 hover:bg-slate-200"
+            className="flex h-8 w-8 items-center justify-center rounded text-slate-300 hover:bg-[#1e3a5f] hover:text-white"
           >
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="h-5 w-5">
               <path d="M6 6l12 12M18 6L6 18" />
@@ -290,18 +290,18 @@ export function Sidebar({ user }: { user: SidebarUser }) {
       </nav>
 
       {/* Masaüstü sabit kenar çubuğu */}
-      <nav className="hidden w-64 shrink-0 border-r border-slate-200 bg-slate-50 p-4 lg:block print:hidden">
+      <nav className="hidden w-64 shrink-0 border-r border-[#1e3a5f] bg-[#0f2942] p-4 text-slate-200 lg:block print:hidden">
         <div className="mb-4 flex items-center justify-between gap-2">
-          <Link href="/" className="text-lg font-semibold text-slate-900">
+          <Link href="/" className="text-lg font-semibold text-white">
             İşletme Yönetim
           </Link>
         </div>
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="mb-4 flex w-full items-center gap-2 rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-500 hover:border-slate-400 hover:text-slate-700"
+          className="mb-4 flex w-full items-center gap-2 rounded-lg border border-[#24456b] bg-[#163656] px-2.5 py-1.5 text-sm text-slate-300 transition-colors hover:border-emerald-400/70 hover:bg-[#1b4168] hover:text-white"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-emerald-400">
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.3-4.3" />
           </svg>
