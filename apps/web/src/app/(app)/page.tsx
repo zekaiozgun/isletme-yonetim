@@ -102,17 +102,17 @@ export default function Home() {
           <div className="absolute inset-0 bg-gradient-to-r from-[#eaf1f8] via-[#eaf1f8]/80 to-transparent sm:via-[#eaf1f8]/40" />
         </div>
 
-        <div className="relative z-10 max-w-xl space-y-4">
+        <div className="relative z-10 max-w-2xl space-y-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-slate-900">İşletme Yönetim</h1>
             <p className="mt-1 text-sm text-slate-600">Sürü takibi, hızlı saha kayıtları ve raporlar.</p>
           </div>
-          <HomeQuickSearchButton />
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <HomeQuickSearchButton />
+            <HerdAssistantCard />
+          </div>
         </div>
       </section>
-
-      {/* Sürü Asistanı (yalnızca sorulduğunda çalışır, açılış hızını etkilemez) */}
-      <HerdAssistantCard />
 
       {/* Hızlı kayıt düğmeleri */}
       <section>
