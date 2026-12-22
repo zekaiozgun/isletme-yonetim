@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface SuggestedLink {
@@ -22,46 +22,129 @@ const EXAMPLE_PROMPTS = [
   'Yem stokları kaç gün yeter?',
 ];
 
+function renderInline(content: string) {
+  const parts = content.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, pIdx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={pIdx} className="font-semibold text-slate-900">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <span key={pIdx}>{part}</span>;
+  });
+}
+
+function parseTableCells(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map((cell) => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|') || !trimmed.includes('-')) return false;
+  return parseTableCells(trimmed).every((cell) => /^:?-{2,}:?$/.test(cell));
+}
+
 function renderFormattedText(text: string) {
   const lines = text.split('\n');
-  return (
-    <div className="space-y-1.5 text-sm leading-relaxed text-slate-800">
-      {lines.map((rawLine, idx) => {
-        const line = rawLine.trim();
-        if (!line) return <div key={idx} className="h-1" />;
+  const nodes: ReactNode[] = [];
 
-        const isBullet = line.startsWith('- ') || line.startsWith('* ');
-        const content = isBullet ? line.slice(2) : line;
-        const parts = content.split(/(\*\*[^*]+\*\*)/g);
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
 
-        const rendered = parts.map((part, pIdx) => {
-          if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-            return (
-              <strong key={pIdx} className="font-semibold text-slate-900">
-                {part.slice(2, -2)}
-              </strong>
-            );
-          }
-          return <span key={pIdx}>{part}</span>;
-        });
+    // Markdown tablosu algila: baslik satiri + ayirici satir (|---|---|) + veri satirlari
+    if (line.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headers = parseTableCells(line);
+      const bodyRows: string[][] = [];
+      i += 2;
+      while (i < lines.length) {
+        const rowLine = lines[i].trim();
+        if (!rowLine || !rowLine.includes('|')) break;
+        const cells = parseTableCells(rowLine);
+        while (cells.length < headers.length) cells.push('');
+        bodyRows.push(cells.slice(0, headers.length));
+        i += 1;
+      }
+      nodes.push(
+        <div key={`tbl-${i}`} className="my-2 overflow-x-auto rounded-lg border border-[#cbd9ea] bg-white">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead>
+              <tr className="bg-[#0f2942] text-white">
+                {headers.map((h, hIdx) => (
+                  <th
+                    key={hIdx}
+                    className="h-9 min-w-[100px] border border-[#1d3f61] px-2.5 py-2 align-middle font-semibold whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {bodyRows.map((row, rIdx) => (
+                <tr
+                  key={rIdx}
+                  className="odd:bg-white even:bg-[#f6f9fc] transition-colors hover:bg-emerald-50/70"
+                >
+                  {row.map((cell, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className="h-9 min-w-[100px] border border-[#cbd9ea] px-2.5 py-2 align-middle text-slate-800"
+                    >
+                      {renderInline(cell || '—')}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      );
+      continue;
+    }
 
-        if (isBullet) {
-          return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
-              <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
-              <div className="min-w-0 flex-1">{rendered}</div>
-            </div>
-          );
-        }
+    if (!line) {
+      nodes.push(<div key={i} className="h-1" />);
+      i += 1;
+      continue;
+    }
 
-        return (
-          <p key={idx} className="break-words">
-            {rendered}
-          </p>
-        );
-      })}
-    </div>
-  );
+    if (line.startsWith('### ') || line.startsWith('## ')) {
+      const headingText = line.replace(/^#{2,3}\s+/, '');
+      nodes.push(
+        <h3 key={i} className="pt-1 text-sm font-semibold text-[#0f2942]">
+          {renderInline(headingText)}
+        </h3>
+      );
+      i += 1;
+      continue;
+    }
+
+    const isBullet = line.startsWith('- ') || line.startsWith('* ');
+    const content = isBullet ? line.slice(2) : line;
+    const rendered = renderInline(content);
+
+    if (isBullet) {
+      nodes.push(
+        <div key={i} className="flex items-start gap-2 pl-1">
+          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-600" />
+          <div className="min-w-0 flex-1">{rendered}</div>
+        </div>
+      );
+    } else {
+      nodes.push(
+        <p key={i} className="break-words">
+          {rendered}
+        </p>
+      );
+    }
+    i += 1;
+  }
+
+  return <div className="space-y-1.5 text-sm leading-relaxed text-slate-800">{nodes}</div>;
 }
 
 /**
@@ -177,7 +260,7 @@ export function HerdAssistantCard() {
             aria-label="Sürü Asistanı"
           >
             <div
-              className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#cbd9ea] bg-white shadow-2xl sm:h-full sm:max-w-xl sm:rounded-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
+              className="flex h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-[#cbd9ea] bg-white shadow-2xl sm:h-full sm:max-w-2xl sm:rounded-none sm:rounded-l-2xl sm:border-t-0 sm:border-l"
               onClick={(e) => e.stopPropagation()}
             >
             {/* Üst başlık */}
