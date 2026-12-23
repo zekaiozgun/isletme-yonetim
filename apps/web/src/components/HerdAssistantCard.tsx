@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FormEvent, ReactNode, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useHerdVoice } from '@/lib/useHerdVoice';
 
 interface SuggestedLink {
   label: string;
@@ -159,8 +160,14 @@ export function HerdAssistantCard() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const voice = useHerdVoice({ onTranscript: setQuestion });
+  const { stopAll: stopVoiceAll } = voice;
+
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      stopVoiceAll();
+      return;
+    }
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     function onKeyDown(e: KeyboardEvent) {
@@ -171,13 +178,15 @@ export function HerdAssistantCard() {
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open]);
+  }, [open, stopVoiceAll]);
 
   async function submitQuestion(text: string) {
     const clean = text.trim();
     if (!clean || loading) return;
 
+    stopVoiceAll();
     const history = messages.slice(-4).map((m) => ({ role: m.role, text: m.text }));
+    const nextAssistantIndex = messages.length + 1;
     setMessages((prev) => [...prev, { role: 'user', text: clean }]);
     setQuestion('');
     setError(null);
@@ -200,14 +209,18 @@ export function HerdAssistantCard() {
         setError(msg);
         return;
       }
+      const answerText = typeof data?.answer === 'string' ? data.answer : 'Yanıt oluşturulamadı.';
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          text: typeof data?.answer === 'string' ? data.answer : 'Yanıt oluşturulamadı.',
+          text: answerText,
           links: Array.isArray(data?.links) ? data.links : [],
         },
       ]);
+      if (voice.autoSpeak) {
+        voice.speak(nextAssistantIndex, answerText);
+      }
     } catch {
       setError('Bağlantı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.');
     } finally {
@@ -293,10 +306,51 @@ export function HerdAssistantCard() {
               </div>
 
               <div className="flex shrink-0 items-center gap-1">
+                {voice.canSpeak && (
+                  <button
+                    type="button"
+                    onClick={voice.toggleAutoSpeak}
+                    aria-pressed={voice.autoSpeak}
+                    title={
+                      voice.autoSpeak
+                        ? 'Otomatik sesli okuma açık (kapatmak için tıklayın)'
+                        : 'Cevapları otomatik sesli oku'
+                    }
+                    className={
+                      voice.autoSpeak
+                        ? 'inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1.5 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200/80 transition-colors hover:bg-emerald-100'
+                        : 'inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800'
+                    }
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-3.5 w-3.5 shrink-0"
+                    >
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                      {voice.autoSpeak ? (
+                        <>
+                          <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                          <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                        </>
+                      ) : (
+                        <line x1="22" y1="9" x2="16" y2="15" />
+                      )}
+                    </svg>
+                    <span className="hidden sm:inline">
+                      {voice.autoSpeak ? 'Sesli: Açık' : 'Sesli'}
+                    </span>
+                  </button>
+                )}
                 {messages.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
+                      stopVoiceAll();
                       setMessages([]);
                       setError(null);
                     }}
@@ -364,21 +418,62 @@ export function HerdAssistantCard() {
                         ) : (
                           renderFormattedText(msg.text)
                         )}
-                        {msg.links && msg.links.length > 0 && (
-                          <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-slate-100 pt-2">
-                            {msg.links.map((link) => (
-                              <Link
-                                key={link.href}
-                                href={link.href}
-                                onClick={() => setOpen(false)}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200/80 transition-colors hover:bg-emerald-100"
-                              >
-                                <span>{link.label}</span>
-                                <span aria-hidden="true">→</span>
-                              </Link>
-                            ))}
-                          </div>
-                        )}
+                        {msg.role === 'assistant' &&
+                          (voice.canSpeak || (msg.links && msg.links.length > 0)) && (
+                            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+                              {voice.canSpeak && (
+                                <button
+                                  type="button"
+                                  onClick={() => voice.speak(idx, msg.text)}
+                                  className={
+                                    voice.speakingId === idx
+                                      ? 'inline-flex items-center gap-1 rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-200/80 transition-colors hover:bg-rose-100'
+                                      : 'inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-200/80 hover:text-slate-900'
+                                  }
+                                >
+                                  {voice.speakingId === idx ? (
+                                    <>
+                                      <svg
+                                        viewBox="0 0 24 24"
+                                        fill="currentColor"
+                                        className="h-3 w-3 shrink-0"
+                                      >
+                                        <rect x="6" y="6" width="12" height="12" rx="2" />
+                                      </svg>
+                                      <span>Durdur</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <svg
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        className="h-3.5 w-3.5 shrink-0"
+                                      >
+                                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                                      </svg>
+                                      <span>Dinle</span>
+                                    </>
+                                  )}
+                                </button>
+                              )}
+                              {msg.links?.map((link) => (
+                                <Link
+                                  key={link.href}
+                                  href={link.href}
+                                  onClick={() => setOpen(false)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200/80 transition-colors hover:bg-emerald-100"
+                                >
+                                  <span>{link.label}</span>
+                                  <span aria-hidden="true">→</span>
+                                </Link>
+                              ))}
+                            </div>
+                          )}
                       </div>
                     </div>
                   ))}
@@ -399,15 +494,58 @@ export function HerdAssistantCard() {
                   {error}
                 </div>
               )}
+              {voice.voiceError && (
+                <div className="mb-2.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  {voice.voiceError}
+                </div>
+              )}
+              {voice.isListening && (
+                <div className="mb-2 flex items-center gap-2 text-xs font-medium text-rose-700">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-rose-600" />
+                  <span>Dinleniyor... Konuşmanız bitince Sor&apos;a dokunun.</span>
+                </div>
+              )}
               <form onSubmit={handleSubmit} className="flex gap-2">
                 <input
                   type="text"
                   value={question}
-                  onChange={(e) => setQuestion(e.target.value)}
+                  onChange={(e) => {
+                    if (voice.voiceError) voice.clearVoiceError();
+                    setQuestion(e.target.value);
+                  }}
                   disabled={loading}
                   placeholder="Örn: 1452 için hangi boğalar akraba değil?"
-                  className="min-h-[42px] flex-1 rounded-xl border border-[#cbd9ea] bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none disabled:bg-slate-50"
+                  className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#cbd9ea] bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none disabled:bg-slate-50"
                 />
+                {voice.canListen && (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => voice.toggleListening(question)}
+                    aria-label={voice.isListening ? 'Dinlemeyi durdur' : 'Sesli soru sor'}
+                    aria-pressed={voice.isListening}
+                    title={voice.isListening ? 'Dinlemeyi durdur' : 'Mikrofonla sesli sor'}
+                    className={
+                      voice.isListening
+                        ? 'flex min-h-[42px] w-[42px] shrink-0 animate-pulse items-center justify-center rounded-xl border border-rose-300 bg-rose-50 text-rose-600 transition-colors hover:bg-rose-100 disabled:opacity-50'
+                        : 'flex min-h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border border-[#cbd9ea] bg-white text-slate-600 transition-colors hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50'
+                    }
+                  >
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="h-4 w-4"
+                    >
+                      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+                      <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                      <line x1="12" y1="19" x2="12" y2="22" />
+                    </svg>
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={loading || question.trim().length < 2}
