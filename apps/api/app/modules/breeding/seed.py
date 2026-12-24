@@ -25,7 +25,8 @@ SEED_DATA: dict[type, list[tuple[str, str]]] = {
         ("GEBE", "Gebe"),
         ("BOS", "Boş"),
         ("SUPHELI", "Şüpheli"),
-        ("ATIK", "Atık / Ölü Doğum"),
+        ("ATIK", "Atık"),
+        ("OLU_DOGUM", "Ölü Doğum"),
     ],
 }
 

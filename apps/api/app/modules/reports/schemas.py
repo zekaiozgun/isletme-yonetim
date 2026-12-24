@@ -96,20 +96,22 @@ class BreedingCandidateRead(BaseModel):
 
 
 class CalvingRead(BaseModel):
-    animal_id: uuid.UUID
+    animal_id: uuid.UUID | None = None
     tag_number: str
     name: str | None = None
     birth_date: date
-    gender_name: str
+    gender_name: str | None = None
     birth_type_name: str | None = None
-    is_difficult_birth: bool
+    is_difficult_birth: bool = False
+    is_pregnancy_loss: bool = False
+    event_group: str = "1. Canlı Doğumlar"
     litter_type_name: str | None = None
     birth_weight_kg: Decimal | None = None
     mother_id: uuid.UUID | None = None
     mother_tag_number: str | None = None
     father_sire_name: str | None = None
-    # Buzaginin GUNCEL statusu (Aktif/Satildi/Oldu/vb.) - dogum aninda
-    # degil, rapor calistirildigi andaki durumu yansitir (Anayasa m.8).
+    # Buzaginin GUNCEL statusu (Aktif/Satildi/Oldu/vb.) veya gebelik kaybi
+    # durumunda "Ölü Doğum" / "Atık".
     status_name: str
     note: str | None = None
 

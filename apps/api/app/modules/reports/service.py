@@ -92,6 +92,8 @@ MALE_GENDER_CODE = "ERKEK"
 ACTIVE_STATUS_CODE = "AKTIF"
 CANCELLED_STATUS_CODE = "HATALI_GIRIS"
 PREGNANCY_LOSS_RESULT_CODE = "ATIK"
+STILLBIRTH_RESULT_CODE = "OLU_DOGUM"
+PREGNANCY_LOSS_RESULT_CODES = (PREGNANCY_LOSS_RESULT_CODE, STILLBIRTH_RESULT_CODE)
 DIFFICULT_BIRTH_TYPE_CODE = "GUC"
 TWIN_BIRTH_WINDOW_DAYS = 3
 MIN_VALID_CALVING_INTERVAL_DAYS = 280
@@ -382,14 +384,14 @@ def _latest_calving_by_dam(db: Session) -> dict[uuid.UUID, date]:
 
 
 def _latest_abortion_by_dam(db: Session) -> dict[uuid.UUID, date]:
-    """Her anne icin en son Atik / Olu Dogum (ATIK) gebelik kontrol tarihini dondurur."""
+    """Her anne icin en son Atik (ATIK) veya Olu Dogum (OLU_DOGUM) gebelik kontrol tarihini dondurur."""
     dam_col = func.coalesce(PregnancyCheck.dam_id, BreedingEvent.dam_id)
     stmt = (
         select(dam_col, func.max(PregnancyCheck.check_date))
         .select_from(PregnancyCheck)
         .outerjoin(BreedingEvent, PregnancyCheck.breeding_event_id == BreedingEvent.id)
         .join(PregnancyResult, PregnancyCheck.result_id == PregnancyResult.id)
-        .where(PregnancyResult.code == PREGNANCY_LOSS_RESULT_CODE, dam_col.isnot(None))
+        .where(PregnancyResult.code.in_(PREGNANCY_LOSS_RESULT_CODES), dam_col.isnot(None))
         .group_by(dam_col)
     )
     return {dam_id: check_date for dam_id, check_date in db.execute(stmt).all() if dam_id is not None}
@@ -479,7 +481,7 @@ def _classify_female(
         return _Classification(kind="pregnant", breeding_event=last_breed, check_note=check.note)
     if result_code == "BOS":
         return _Classification(kind="open", breeding_event=last_breed, check_note=check.note)
-    if result_code == PREGNANCY_LOSS_RESULT_CODE:
+    if result_code in PREGNANCY_LOSS_RESULT_CODES:
         days_since_loss = (today - check.check_date).days
         if days_since_loss >= POSTPARTUM_WAIT_DAYS:
             return _Classification(kind="candidate_postpartum", last_calving_date=check.check_date, check_note=check.note)
@@ -724,9 +726,11 @@ def list_active_withdrawal_periods(db: Session, today: date | None = None) -> li
 
 
 def list_calvings(db: Session, start_date: date, end_date: date) -> list[CalvingRead]:
-    """Belirtilen tarih araliginda dogan (birth_date) tum hayvanlar - dogum/buzagilama
-    raporu. Anayasa m.7/m.8 geregi ayri bir calving event tablosu yok; bir dogum,
-    kendisi de bir Animal kaydi olan buzaginin birth_date'i uzerinden turetilir."""
+    """Belirtilen tarih araligindaki tum dogum performansi:
+    1. Canli Dogumlar (Animal.birth_date uzerinden)
+    2. Olu Dogumlar (PregnancyCheck result=OLU_DOGUM — otomatik kod: {Anne}-OLU-{N})
+    3. Atiklar (PregnancyCheck result=ATIK — otomatik kod: {Anne}-ATIK-{N})
+    Anne bazli sayac (N) annenin tum gecmisi uzerinden kronolojik hesaplanir."""
     stmt = (
         select(Animal)
         .outerjoin(AnimalStatus, Animal.status_id == AnimalStatus.id)
@@ -746,10 +750,10 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
         )
         .order_by(Animal.birth_date, Animal.tag_number)
     )
-    rows: list[CalvingRead] = []
+    live_rows: list[CalvingRead] = []
     for animal in db.scalars(stmt).all():
         assert animal.birth_date is not None
-        rows.append(
+        live_rows.append(
             CalvingRead(
                 animal_id=animal.id,
                 tag_number=animal.tag_number,
@@ -758,6 +762,8 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
                 gender_name=animal.gender.name,
                 birth_type_name=animal.birth_type.name if animal.birth_type else None,
                 is_difficult_birth=bool(animal.birth_type and animal.birth_type.code == DIFFICULT_BIRTH_TYPE_CODE),
+                is_pregnancy_loss=False,
+                event_group="1. Canlı Doğumlar",
                 litter_type_name=animal.litter_type.name if animal.litter_type else None,
                 birth_weight_kg=animal.birth_weight_kg,
                 mother_id=animal.mother_id,
@@ -767,7 +773,102 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
                 note=animal.note,
             )
         )
-    return rows
+
+    # Tum gecmisteki OLU_DOGUM ve ATIK kayitlarini kronolojik okuyarak
+    # anne bazinda yasam boyu sayac ({Anne}-OLU-1, {Anne}-ATIK-2 vb.) uret.
+    loss_stmt = (
+        select(PregnancyCheck)
+        .join(PregnancyResult, PregnancyCheck.result_id == PregnancyResult.id)
+        .options(
+            joinedload(PregnancyCheck.result),
+            joinedload(PregnancyCheck.dam),
+            joinedload(PregnancyCheck.breeding_event).joinedload(BreedingEvent.dam),
+            joinedload(PregnancyCheck.breeding_event).joinedload(BreedingEvent.sire_animal),
+            joinedload(PregnancyCheck.breeding_event)
+            .joinedload(BreedingEvent.semen_batch)
+            .joinedload(SemenBatch.sire)
+            .joinedload(Sire.animal),
+        )
+        .where(PregnancyResult.code.in_(PREGNANCY_LOSS_RESULT_CODES))
+        .order_by(PregnancyCheck.check_date, PregnancyCheck.id)
+    )
+    all_losses = list(db.scalars(loss_stmt).all())
+
+    # breeding_event_id bos olan kayitlarda babayi bulabilmek icin ilgili
+    # annelerin tohumlama gecmisini tek sorguda cek.
+    loss_dam_ids: set[uuid.UUID] = set()
+    for check in all_losses:
+        dam = check.dam or (check.breeding_event.dam if check.breeding_event is not None else None)
+        if dam is not None and check.breeding_event is None and start_date <= check.check_date <= end_date:
+            loss_dam_ids.add(dam.id)
+
+    breeds_by_dam: dict[uuid.UUID, list[BreedingEvent]] = {}
+    if loss_dam_ids:
+        breed_stmt = (
+            select(BreedingEvent)
+            .options(
+                joinedload(BreedingEvent.sire_animal),
+                joinedload(BreedingEvent.semen_batch).joinedload(SemenBatch.sire).joinedload(Sire.animal),
+            )
+            .where(BreedingEvent.dam_id.in_(loss_dam_ids))
+            .order_by(BreedingEvent.service_date.desc())
+        )
+        for ev in db.scalars(breed_stmt).all():
+            breeds_by_dam.setdefault(ev.dam_id, []).append(ev)
+
+    stillbirth_rows: list[CalvingRead] = []
+    abortion_rows: list[CalvingRead] = []
+    per_dam_seq: dict[tuple[uuid.UUID, str], int] = {}
+
+    for check in all_losses:
+        dam = check.dam or (check.breeding_event.dam if check.breeding_event is not None else None)
+        if dam is None:
+            continue
+        code = check.result.code
+        seq_key = (dam.id, code)
+        seq = per_dam_seq.get(seq_key, 0) + 1
+        per_dam_seq[seq_key] = seq
+
+        if not (start_date <= check.check_date <= end_date):
+            continue
+
+        father_label: str | None = None
+        if check.breeding_event is not None:
+            father_label = _breeding_event_sire_label(check.breeding_event)
+        else:
+            for ev in breeds_by_dam.get(dam.id, []):
+                gap = (check.check_date - ev.service_date).days
+                if 0 < gap <= 320:
+                    father_label = _breeding_event_sire_label(ev)
+                    break
+
+        is_stillbirth = code == STILLBIRTH_RESULT_CODE
+        auto_tag = f"{dam.tag_number}-{'OLU' if is_stillbirth else 'ATIK'}-{seq}"
+        label = "Ölü Doğum" if is_stillbirth else "Atık"
+        row = CalvingRead(
+            animal_id=None,
+            tag_number=auto_tag,
+            name=None,
+            birth_date=check.check_date,
+            gender_name=None,
+            birth_type_name=label,
+            is_difficult_birth=False,
+            is_pregnancy_loss=True,
+            event_group="2. Ölü Doğumlar" if is_stillbirth else "3. Atıklar",
+            litter_type_name=None,
+            birth_weight_kg=None,
+            mother_id=dam.id,
+            mother_tag_number=dam.tag_number,
+            father_sire_name=father_label,
+            status_name=label,
+            note=check.note,
+        )
+        if is_stillbirth:
+            stillbirth_rows.append(row)
+        else:
+            abortion_rows.append(row)
+
+    return live_rows + stillbirth_rows + abortion_rows
 
 
 # --- Buzağı Kaybı Analizi ---
@@ -1240,7 +1341,7 @@ def list_breeding_performance(db: Session, start_date: date, end_date: date) -> 
             bucket.pending_count += 1
         elif check.result.code == "GEBE":
             bucket.pregnant_count += 1
-        elif check.result.code in ("BOS", PREGNANCY_LOSS_RESULT_CODE):
+        elif check.result.code in ("BOS", *PREGNANCY_LOSS_RESULT_CODES):
             bucket.open_count += 1
         else:
             bucket.suspicious_count += 1
@@ -1296,7 +1397,7 @@ def list_pregnancy_check_results(db: Session, start_date: date, end_date: date) 
                 method_name=check.method.name,
                 result_name=check.result.name,
                 is_suspicious=check.result.code == "SUPHELI",
-                is_pregnancy_loss=check.result.code == PREGNANCY_LOSS_RESULT_CODE,
+                is_pregnancy_loss=check.result.code in PREGNANCY_LOSS_RESULT_CODES,
                 note=check.note,
             )
         )

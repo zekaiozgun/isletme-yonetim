@@ -21,11 +21,15 @@ export const breedingReports: ReportConfig[] = [
     slug: 'calving',
     title: 'Doğum/Buzağılama Raporu',
     description:
-      'Belirtilen tarih aralığında doğan hayvanlar; cinsiyet, doğum tipi (tekiz/ikiz) ve doğum ağırlığı ile birlikte. Güç doğum (distoni) vakaları vurgulu.',
+      'Belirtilen tarih aralığındaki tüm doğum performansı: 1. Canlı Doğumlar, 2. Ölü Doğumlar ({Anne}-OLU-N) ve 3. Atıklar ({Anne}-ATIK-N). Güç doğum, ölü doğum ve atık vakaları vurgulu.',
     endpoint: '/reports/calving',
     group: 'Üreme',
     dateRange: true,
-    groupSummaryKey: 'status_name',
+    groupSummaryKey: 'event_group',
+    groupBy: {
+      key: (row) => String(row.event_group ?? '1. Canlı Doğumlar'),
+      label: (row) => String(row.event_group ?? '1. Canlı Doğumlar'),
+    },
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
       { key: 'mother_tag_number', label: 'Anne/Baba', format: formatParentage, width: 'narrow' },
@@ -37,7 +41,7 @@ export const breedingReports: ReportConfig[] = [
       { key: 'status_name', label: 'Son Durum', width: 'narrow' },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
-    rowHighlight: (row) => Boolean(row.is_difficult_birth),
+    rowHighlight: (row) => Boolean(row.is_difficult_birth || row.is_pregnancy_loss),
   },
   {
     slug: 'calf-loss-analysis',
