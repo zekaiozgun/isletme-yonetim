@@ -310,8 +310,8 @@ function FieldInput({
           onChange={onValueChange ? (e) => onValueChange(e.target.value) : undefined}
           className={inputClass}
         >
-          <option value="" disabled>
-            Seçiniz...
+          <option value="" disabled={field.required}>
+            {field.required ? 'Seçiniz...' : '— Seçilmedi —'}
           </option>
           {options.map((option) => (
             <option key={option.value} value={option.value}>
