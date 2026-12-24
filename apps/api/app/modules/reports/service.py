@@ -395,11 +395,24 @@ def _latest_abortion_by_dam(db: Session) -> dict[uuid.UUID, date]:
     return {dam_id: check_date for dam_id, check_date in db.execute(stmt).all() if dam_id is not None}
 
 
+def _latest_cycle_end_by_dam(db: Session) -> dict[uuid.UUID, date]:
+    """Her anne için mevcut üreme döngüsünü kapatan en son olay tarihini döndürür:
+    son normal doğum veya son Atık / Ölü Doğum (ATIK) gebelik kontrolünden en yenisi.
+    Gebelik başına tohumlama sayacı bu tarihten sonrasını yeni döngü olarak sayar."""
+    calvings = _latest_calving_by_dam(db)
+    abortions = _latest_abortion_by_dam(db)
+    cycle_end: dict[uuid.UUID, date] = dict(calvings)
+    for dam_id, abort_date in abortions.items():
+        prev = cycle_end.get(dam_id)
+        if prev is None or abort_date > prev:
+            cycle_end[dam_id] = abort_date
+    return cycle_end
+
+
 def _service_attempt_count(db: Session, dam_id: uuid.UUID, since: date | None) -> int:
-    """Bir hayvanin mevcut üreme döngüsünde (son doğumundan -hiç
-    doğurmadıysa hiçbir sınır olmadan- bugüne kadar) kaç kez tohumlandığını
-    sayar - gebelik gerçekleşmeden tekrarlanan denemeleri görmek için
-    (fertilite sorunu belirtisi olabilir)."""
+    """Bir hayvanin mevcut üreme döngüsünde (son doğum veya atık tarihinden -hiç
+    yoksa sınır olmadan- bugüne kadar) kaç kez tohumlandığını sayar.
+    Gebelik başına tohumlama esas alınır: atık yeni bir döngü başlatır."""
     stmt = select(func.count(BreedingEvent.id)).where(BreedingEvent.dam_id == dam_id)
     if since is not None:
         stmt = stmt.where(BreedingEvent.service_date > since)
@@ -535,7 +548,7 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
     kullanici zaten "Post Partum" etiketinden bunun bilgi amacli oldugunu
     anlar."""
     today = today or today_istanbul()
-    last_calving_by_dam = _latest_calving_by_dam(db)
+    last_cycle_end_by_dam = _latest_cycle_end_by_dam(db)
     entries: list[tuple[int, BreedingCandidateRead]] = []
     for animal, classification in _classify_all_active_females(db, today):
         if classification.kind not in _BREEDING_CANDIDATE_REASONS:
@@ -548,7 +561,7 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
             last_service_date = classification.breeding_event.service_date
             service_method_name = classification.breeding_event.service_method.name
             returned_from_pregnancy = _returned_from_pregnancy(
-                db, animal.id, last_service_date, last_calving_by_dam.get(animal.id)
+                db, animal.id, last_service_date, last_cycle_end_by_dam.get(animal.id)
             )
 
         if classification.kind == "open":
@@ -562,7 +575,7 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
         else:
             days_open = None
 
-        attempt_count = _service_attempt_count(db, animal.id, last_calving_by_dam.get(animal.id))
+        attempt_count = _service_attempt_count(db, animal.id, last_cycle_end_by_dam.get(animal.id))
         candidate_age_months = full_months_between(animal.birth_date, today) if animal.birth_date else None
         row = BreedingCandidateRead(
             animal_id=animal.id,
@@ -608,7 +621,7 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
 
 def list_bred_animals(db: Session, today: date | None = None) -> list[BredAnimalRead]:
     today = today or today_istanbul()
-    last_calving_by_dam = _latest_calving_by_dam(db)
+    last_cycle_end_by_dam = _latest_cycle_end_by_dam(db)
     rows: list[BredAnimalRead] = []
     for animal, classification in _classify_all_active_females(db, today):
         if classification.kind not in ("pending", "suspicious", "pregnant"):
@@ -642,9 +655,9 @@ def list_bred_animals(db: Session, today: date | None = None) -> list[BredAnimal
                 pregnancy_check_due=check_due,
                 expected_calving_date=expected_calving,
                 days_until_calving=(expected_calving - today).days,
-                service_attempt_count=_service_attempt_count(db, animal.id, last_calving_by_dam.get(animal.id)),
+                service_attempt_count=_service_attempt_count(db, animal.id, last_cycle_end_by_dam.get(animal.id)),
                 returned_from_pregnancy=_returned_from_pregnancy(
-                    db, animal.id, event.service_date, last_calving_by_dam.get(animal.id)
+                    db, animal.id, event.service_date, last_cycle_end_by_dam.get(animal.id)
                 ),
                 # En son gebelik kontrolunun notu varsa (Gebe/Supheli
                 # satirlar) o gosterilir - kontrol henuz yapilmamis
