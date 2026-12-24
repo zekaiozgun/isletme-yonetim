@@ -80,6 +80,10 @@ interface ResourceFormProps {
    * dedi - hiçbir yere yönlendirilmemeli). null/verilmezse eski davranış.
    */
   safetyNetGateRef?: { current: 'hold' | 'cancel' | null };
+  /** Belirli alanlari gizler; deger bos degilse yerinde salt-okunur bilgi kutusu gosterir. */
+  hiddenFields?: Record<string, string>;
+  /** Select alanlarinda deger degistiginde ust sariciya bildirir. */
+  onFieldChange?: (fieldName: string, value: string) => void;
 }
 
 const inputClass =
@@ -96,6 +100,8 @@ export function ResourceForm({
   warningField,
   redirectTo,
   safetyNetGateRef,
+  hiddenFields,
+  onFieldChange,
 }: ResourceFormProps) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   const [step, setStep] = useState<'form' | 'review'>('form');
@@ -167,25 +173,44 @@ export function ResourceForm({
       )}
 
       <div className={showingReview ? 'hidden' : 'space-y-4'}>
-        {fields.map((field) => (
-          <div key={field.name}>
-            <label htmlFor={field.name} className="mb-1 block text-sm font-medium text-slate-700">
-              {field.label}
-              {field.required && <span className="text-red-500"> *</span>}
-            </label>
-            <FieldInput
-              field={field}
-              options={field.optionsEndpoint ? (options[field.optionsEndpoint] ?? []) : []}
-              initialValue={initialValues ? initialValues[field.name] : undefined}
-              disabled={readOnly}
-              onValueChange={
-                warningField && field.name === warningField.fieldName
-                  ? (value) => setActiveWarning(warningField.matchValues.includes(value))
-                  : undefined
-              }
-            />
-          </div>
-        ))}
+        {fields.map((field) => {
+          if (hiddenFields && field.name in hiddenFields) {
+            const infoText = hiddenFields[field.name];
+            if (!infoText) return null;
+            return (
+              <div
+                key={field.name}
+                className="rounded border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-900"
+              >
+                {infoText}
+              </div>
+            );
+          }
+          const handleChange =
+            (warningField && field.name === warningField.fieldName) || onFieldChange
+              ? (value: string) => {
+                  if (warningField && field.name === warningField.fieldName) {
+                    setActiveWarning(warningField.matchValues.includes(value));
+                  }
+                  onFieldChange?.(field.name, value);
+                }
+              : undefined;
+          return (
+            <div key={field.name}>
+              <label htmlFor={field.name} className="mb-1 block text-sm font-medium text-slate-700">
+                {field.label}
+                {field.required && <span className="text-red-500"> *</span>}
+              </label>
+              <FieldInput
+                field={field}
+                options={field.optionsEndpoint ? (options[field.optionsEndpoint] ?? []) : []}
+                initialValue={initialValues ? initialValues[field.name] : undefined}
+                disabled={readOnly}
+                onValueChange={handleChange}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {showingReview && reviewData && (

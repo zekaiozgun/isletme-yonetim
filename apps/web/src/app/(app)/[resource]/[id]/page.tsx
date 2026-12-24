@@ -5,6 +5,7 @@ import { cancelAnimalEntryAction, deleteResource, updateResource } from '@/lib/a
 import { loadFormOptions } from '@/lib/formOptions';
 import { getResource, getRelatedLookups } from '@/lib/resources';
 import { ResourceForm } from '@/components/ResourceForm';
+import { PregnancyCheckForm } from '@/components/PregnancyCheckForm';
 import { DeleteButton } from '@/components/DeleteButton';
 import { CancelEntryButton } from '@/components/CancelEntryButton';
 import { HealthEventForm, type HealthEventFormInitial } from '@/components/HealthEventForm';
@@ -103,6 +104,22 @@ export default async function EditResourcePage({ params }: { params: Promise<{ r
     );
   }
 
+  const bredSireByEventId: Record<string, string> = {};
+  const bredSireByDamId: Record<string, string> = {};
+  if (resource.slug === 'pregnancy-checks') {
+    const bredAnimals = await apiGetSafe<ApiRecord[]>('/reports/bred-animals', []);
+    for (const item of bredAnimals) {
+      const sireLabel = item.sire_label ? String(item.sire_label) : '';
+      if (!sireLabel) continue;
+      if (item.breeding_event_id !== undefined && item.breeding_event_id !== null) {
+        bredSireByEventId[String(item.breeding_event_id)] = sireLabel;
+      }
+      if (item.animal_id !== undefined && item.animal_id !== null) {
+        bredSireByDamId[String(item.animal_id)] = sireLabel;
+      }
+    }
+  }
+
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
@@ -127,15 +144,28 @@ export default async function EditResourcePage({ params }: { params: Promise<{ r
         </p>
       )}
 
-      <ResourceForm
-        fields={clientFields}
-        options={options}
-        action={updateAction}
-        submitLabel="Kaydet"
-        initialValues={record}
-        readOnly={isLockedForCalisan}
-        redirectTo={`/${resource.slug}`}
-      />
+      {resource.slug === 'pregnancy-checks' ? (
+        <PregnancyCheckForm
+          fields={clientFields}
+          options={options}
+          action={updateAction}
+          submitLabel="Kaydet"
+          initialValues={record}
+          redirectTo={`/${resource.slug}`}
+          bredSireByEventId={bredSireByEventId}
+          bredSireByDamId={bredSireByDamId}
+        />
+      ) : (
+        <ResourceForm
+          fields={clientFields}
+          options={options}
+          action={updateAction}
+          submitLabel="Kaydet"
+          initialValues={record}
+          readOnly={isLockedForCalisan}
+          redirectTo={`/${resource.slug}`}
+        />
+      )}
 
       {!isLockedForCalisan && canDeleteResource(resource.slug, me.role) && (
         <div className="mt-8 max-w-xl border-t border-slate-200 pt-6">

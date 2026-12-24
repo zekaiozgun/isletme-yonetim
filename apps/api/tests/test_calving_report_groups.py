@@ -197,3 +197,20 @@ def test_pregnancy_check_direct_sire_id_populates_father_without_breeding_event(
     assert rows[0].tag_number == "3001-ATIK-1"
     assert rows[0].father_sire_name == "HEREFORD-42"
 
+
+def test_pregnancy_check_schema_rejects_sire_id_when_breeding_event_selected() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from app.modules.breeding.schemas import PregnancyCheckCreate
+
+    with pytest.raises(ValidationError):
+        PregnancyCheckCreate(
+            breeding_event_id=1,
+            sire_id=2,
+            check_date=date(2026, 7, 15),
+            method_id=1,
+            result_id=1,
+        )
+
+

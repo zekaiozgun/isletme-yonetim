@@ -7,6 +7,7 @@ import { getResource, getRelatedLookups } from '@/lib/resources';
 import { ResourceForm } from '@/components/ResourceForm';
 import { HealthEventForm } from '@/components/HealthEventForm';
 import { BreedingEventForm } from '@/components/BreedingEventForm';
+import { PregnancyCheckForm } from '@/components/PregnancyCheckForm';
 import { RelatedLookupsBar } from '@/components/RelatedLookupsBar';
 
 interface MeResponse {
@@ -105,6 +106,22 @@ export default async function NewResourcePage({
           }
         : undefined;
 
+  const bredSireByEventId: Record<string, string> = {};
+  const bredSireByDamId: Record<string, string> = {};
+  if (slug === 'pregnancy-checks') {
+    const bredAnimals = await apiGetSafe<ApiRecord[]>('/reports/bred-animals', []);
+    for (const item of bredAnimals) {
+      const sireLabel = item.sire_label ? String(item.sire_label) : '';
+      if (!sireLabel) continue;
+      if (item.breeding_event_id !== undefined && item.breeding_event_id !== null) {
+        bredSireByEventId[String(item.breeding_event_id)] = sireLabel;
+      }
+      if (item.animal_id !== undefined && item.animal_id !== null) {
+        bredSireByDamId[String(item.animal_id)] = sireLabel;
+      }
+    }
+  }
+
   return (
     <div>
       <div className="mb-4 flex items-center gap-3">
@@ -128,6 +145,17 @@ export default async function NewResourcePage({
           initialValues={hasInitialValues ? initialValues : undefined}
           warningField={warningField}
           redirectTo={`/${resource.slug}`}
+        />
+      ) : slug === 'pregnancy-checks' ? (
+        <PregnancyCheckForm
+          fields={clientFields}
+          options={options}
+          action={action}
+          submitLabel={`${resource.singularTitle} Ekle`}
+          initialValues={hasInitialValues ? initialValues : undefined}
+          redirectTo={`/${resource.slug}`}
+          bredSireByEventId={bredSireByEventId}
+          bredSireByDamId={bredSireByDamId}
         />
       ) : (
         <ResourceForm

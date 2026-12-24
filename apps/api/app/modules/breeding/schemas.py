@@ -50,6 +50,10 @@ class PregnancyCheckCreate(BaseModel):
     def validate_breeding_or_dam(self) -> "PregnancyCheckCreate":
         if self.breeding_event_id is None and self.dam_id is None:
             raise ValueError("Aşım kaydı veya anne (hayvan) alanlarından en az biri seçilmelidir.")
+        if self.breeding_event_id is not None and self.sire_id is not None:
+            raise ValueError(
+                "Aşım kaydı seçiliyken ayrıca Baba / Boğa girilemez; baba bilgisi aşım kaydından otomatik alınır."
+            )
         return self
 
 
