@@ -118,6 +118,9 @@ def cancel_animal_entry(db: Session, animal_id: uuid.UUID, note: str | None = No
     animal.status_date = today_istanbul()
     if note:
         animal.note = note
+    from app.modules.pen.service import close_open_assignment
+
+    close_open_assignment(db, animal.id, animal.status_date)
     db.commit()
     db.refresh(animal)
     return animal

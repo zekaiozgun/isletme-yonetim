@@ -2162,9 +2162,11 @@ def list_genetic_composition(db: Session) -> list[GeneticCompositionRead]:
 
 
 def list_pen_occupancy(db: Session) -> list[PenOccupancyRead]:
+    active_id = get_lookup_by_code(db, AnimalStatus, ACTIVE_STATUS_CODE).id
     counts_stmt = (
         select(PenAssignment.pen_id, func.count(PenAssignment.id))
-        .where(PenAssignment.removed_date.is_(None))
+        .join(Animal, PenAssignment.animal_id == Animal.id)
+        .where(PenAssignment.removed_date.is_(None), Animal.status_id == active_id)
         .group_by(PenAssignment.pen_id)
     )
     counts = dict(db.execute(counts_stmt).all())
@@ -2338,6 +2340,8 @@ def get_dashboard_summary(db: Session, today: date | None = None) -> DashboardSu
         average_calving_interval_days=average_calving_interval,
         annual_loss_rate=annual_loss_rate,
         weaning_rate_per_100_cows=weaning_rate_per_100_cows,
+        weaned_calf_count=weaned_count,
+        weaning_dam_count=dam_count,
     )
 
 

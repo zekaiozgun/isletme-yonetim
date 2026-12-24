@@ -659,3 +659,5 @@ class DashboardSummaryRead(BaseModel):
     # olmayan) buzagilardan sutten kesilenlerin, o buzagilarin annelerine
     # (tekil dam sayisina) orani x100 - bkz. list_calf_loss_analysis.
     weaning_rate_per_100_cows: float | None = None
+    weaned_calf_count: int = 0
+    weaning_dam_count: int = 0

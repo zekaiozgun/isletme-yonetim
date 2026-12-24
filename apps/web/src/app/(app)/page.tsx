@@ -75,7 +75,7 @@ const SECTION_CARDS: SectionCard[] = [
     subLinks: [
       { href: '/sales', label: 'Satışlar' },
       { href: '/deaths', label: 'Ölümler' },
-      { href: '/expenses', label: 'Genel Giderler' },
+      { href: '/general-expenses', label: 'Genel Giderler' },
     ],
   },
 ];

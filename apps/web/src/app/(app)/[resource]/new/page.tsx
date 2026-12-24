@@ -80,6 +80,13 @@ export default async function NewResourcePage({
   // zaten "Gebe" olarak kayitliysa formu engellemeden bir uyari gosterir
   // - sistem sebebi (dusuk mu, yanlis giris mi) varsaymaz, sadece
   // celiskiyi gorunur kilar (bkz. reports.list_bred_animals).
+  const feedExpenseCategoryIds =
+    slug === 'general-expenses'
+      ? (options['/expenses/categories'] ?? [])
+          .filter((opt) => opt.label.toLocaleLowerCase('tr-TR').includes('yem'))
+          .map((opt) => opt.value)
+      : [];
+
   const warningField =
     slug === 'breeding-events'
       ? {
@@ -89,7 +96,14 @@ export default async function NewResourcePage({
             .map((a) => String(a.animal_id)),
           message: '⚠ Bu hayvan şu anda "Gebe" olarak kayıtlı! Yeniden tohumlamak istediğinize emin misiniz?',
         }
-      : undefined;
+      : slug === 'general-expenses' && feedExpenseCategoryIds.length > 0
+        ? {
+            fieldName: 'category_id',
+            matchValues: feedExpenseCategoryIds,
+            message:
+              '⚠ Stok ve rasyon takibi yapılan yem/katkı alımlarını (buzağı yemi, arpa ezme, premix vb.) "Yem Alımları" ekranından girmeniz önerilir. Aynı alımı iki yere girerseniz maliyet raporlarında mükerrer sayım oluşur.',
+          }
+        : undefined;
 
   return (
     <div>

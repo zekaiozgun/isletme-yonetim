@@ -6,6 +6,7 @@ olan onceki atamasi kapatilir (Anayasa m.8 - event gecmisi silinmez,
 sadece kapatilir).
 """
 
+from datetime import date
 import uuid
 
 from sqlalchemy import select
@@ -71,6 +72,18 @@ def get_current_assignment(db: Session, animal_id: uuid.UUID) -> PenAssignment |
         PenAssignment.animal_id == animal_id, PenAssignment.removed_date.is_(None)
     )
     return db.scalars(stmt).first()
+
+
+def close_open_assignment(db: Session, animal_id: uuid.UUID, exit_date: date) -> PenAssignment | None:
+    """Hayvan sürüden çıktığında (satış, ölüm, hatalı giriş iptali) varsa açık
+    padok atamasını kapatır. Commit'i çağıran servis yapar (tek transaction)."""
+    open_assignment = get_current_assignment(db, animal_id)
+    if open_assignment is None:
+        return None
+    open_assignment.removed_date = (
+        exit_date if exit_date >= open_assignment.assigned_date else open_assignment.assigned_date
+    )
+    return open_assignment
 
 
 def assign_animal_to_pen(db: Session, data: PenAssignmentCreate) -> PenAssignment:

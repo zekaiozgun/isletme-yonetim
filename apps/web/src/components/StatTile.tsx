@@ -15,11 +15,13 @@ const statusBorder: Record<'neutral' | 'warning' | 'critical', string> = {
 export function StatTile({
   label,
   value,
+  subtitle,
   href,
   status = 'neutral',
 }: {
   label: string;
   value: string;
+  subtitle?: string;
   href: string;
   status?: 'neutral' | 'warning' | 'critical';
 }) {
@@ -33,6 +35,7 @@ export function StatTile({
         <span className="text-xs font-medium text-slate-500">{label}</span>
       </div>
       <div className="text-2xl font-semibold text-slate-900">{value}</div>
+      {subtitle && <div className="mt-1 text-xs text-slate-500">{subtitle}</div>}
     </Link>
   );
 }

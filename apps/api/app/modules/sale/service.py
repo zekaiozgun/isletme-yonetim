@@ -83,6 +83,9 @@ def create_sale(db: Session, data: SaleCreate) -> Sale:
     if animal is not None:
         animal.status_id = sold_status.id
         animal.status_date = data.sale_date
+        from app.modules.pen.service import close_open_assignment
+
+        close_open_assignment(db, animal.id, data.sale_date)
 
     db.commit()
     db.refresh(sale)
@@ -119,6 +122,9 @@ def update_sale(db: Session, sale_id: int, data: SaleCreate) -> Sale:
     if animal is not None:
         animal.status_id = sold_status.id
         animal.status_date = sale.sale_date
+        from app.modules.pen.service import close_open_assignment
+
+        close_open_assignment(db, animal.id, sale.sale_date)
 
     db.commit()
     db.refresh(sale)

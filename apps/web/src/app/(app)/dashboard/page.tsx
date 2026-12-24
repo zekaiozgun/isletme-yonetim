@@ -15,10 +15,6 @@ function formatDaysValue(value: unknown): string {
   return typeof value === 'number' ? `${value} gün` : '—';
 }
 
-function formatPer100Cows(value: unknown): string {
-  return typeof value === 'number' ? `${value} / 100 inek` : '—';
-}
-
 interface AttentionItem {
   key: string;
   href: string;
@@ -101,6 +97,12 @@ export default async function DashboardPage() {
   const calvingInterval = typeof summary.average_calving_interval_days === 'number' ? summary.average_calving_interval_days : null;
   const annualLossRate = typeof summary.annual_loss_rate === 'number' ? summary.annual_loss_rate : null;
   const weaningRate = typeof summary.weaning_rate_per_100_cows === 'number' ? summary.weaning_rate_per_100_cows : null;
+  const weanedCalfCount = asNumber(summary.weaned_calf_count);
+  const weaningDamCount = asNumber(summary.weaning_dam_count);
+  const weaningSubtitle =
+    weaningDamCount > 0
+      ? `${weanedCalfCount} sütten kesilen / ${weaningDamCount} anaç`
+      : 'Henüz sonuçlanan kayıt yok';
 
   const breedingNeeded: AttentionItem[] = breedingCandidates
     .filter((c) => c.reason_code !== 'postpartum_waiting')
@@ -195,7 +197,8 @@ export default async function DashboardPage() {
         />
         <StatTile
           label="Sütten Kesim Oranı (Son 12 Ay)"
-          value={formatPer100Cows(weaningRate)}
+          value={formatPercent(weaningRate)}
+          subtitle={weaningSubtitle}
           href="/reports/calf-loss-analysis"
           status="neutral"
         />

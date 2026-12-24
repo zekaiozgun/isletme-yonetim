@@ -44,6 +44,9 @@ def create_death(db: Session, data: DeathCreate) -> Death:
         animal.status_id = dead_status.id
         animal.status_date = data.death_date
         animal.death_reason_id = data.death_reason_id
+        from app.modules.pen.service import close_open_assignment
+
+        close_open_assignment(db, animal.id, data.death_date)
 
     db.commit()
     db.refresh(death)
@@ -79,6 +82,9 @@ def update_death(db: Session, death_id: int, data: DeathCreate) -> Death:
         animal.status_id = dead_status.id
         animal.status_date = death.death_date
         animal.death_reason_id = death.death_reason_id
+        from app.modules.pen.service import close_open_assignment
+
+        close_open_assignment(db, animal.id, death.death_date)
 
     db.commit()
     db.refresh(death)
