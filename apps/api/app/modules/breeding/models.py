@@ -57,6 +57,7 @@ class PregnancyCheck(TimestampMixin, Base):
         ForeignKey("breeding_events.id"), nullable=True, index=True
     )
     dam_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("animals.id"), nullable=True, index=True)
+    sire_id: Mapped[int | None] = mapped_column(ForeignKey("sires.id"), nullable=True, index=True)
     check_date: Mapped[date] = mapped_column(Date, nullable=False)
     method_id: Mapped[int] = mapped_column(ForeignKey("pregnancy_check_methods.id"), nullable=False)
     result_id: Mapped[int] = mapped_column(ForeignKey("pregnancy_results.id"), nullable=False)
@@ -64,5 +65,6 @@ class PregnancyCheck(TimestampMixin, Base):
 
     breeding_event = relationship("BreedingEvent")
     dam = relationship("Animal", foreign_keys=[dam_id])
+    sire = relationship("Sire", foreign_keys=[sire_id])
     method = relationship("PregnancyCheckMethod")
     result = relationship("PregnancyResult")

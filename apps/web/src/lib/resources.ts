@@ -399,6 +399,7 @@ const mainResources: ResourceConfig[] = [
     fields: [
       { name: 'breeding_event_id', label: 'Aşım Kaydı (Tohumlanmış, Kontrol Bekleyen — varsa)', type: 'select', options: pendingBreedingEvents },
       { name: 'dam_id', label: 'Hayvan / Anne (Tohumlama kaydı yoksa doğrudan seçin)', type: 'select', options: animals },
+      { name: 'sire_id', label: 'Baba / Boğa (Tohumlama kaydı yoksa — opsiyonel)', type: 'select', options: sires },
       { name: 'check_date', label: 'Kontrol / Atık Tarihi', type: 'date', required: true },
       { name: 'method_id', label: 'Kontrol Yöntemi', type: 'select', options: pregnancyCheckMethods, required: true },
       { name: 'result_id', label: 'Sonuç', type: 'select', options: pregnancyResults, required: true },

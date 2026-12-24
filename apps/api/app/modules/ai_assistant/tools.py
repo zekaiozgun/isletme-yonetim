@@ -849,7 +849,7 @@ GEMINI_FUNCTION_DECLARATIONS: list[dict[str, Any]] = [
             "deaths(id,animal_id,death_date,death_reason_id,note), death_reasons(id,code,name), "
             "sales(id,animal_id,sale_date,sale_type_id,sale_weight_kg,carcass_weight_kg,total_amount,note), sale_types(id,code,name), "
             "breeding_events(id,dam_id,service_method_id,service_date,sire_animal_id,semen_batch_id,note), "
-            "pregnancy_checks(id,breeding_event_id,dam_id,check_date,method_id,result_id,note), pregnancy_results(id,code,name) [GEBE,BOS,SUPHELI,ATIK,OLU_DOGUM], "
+            "pregnancy_checks(id,breeding_event_id,dam_id,sire_id,check_date,method_id,result_id,note), pregnancy_results(id,code,name) [GEBE,BOS,SUPHELI,ATIK,OLU_DOGUM], "
             "sires(id,registry_no,name,breed_id,animal_id), weight_records(id,animal_id,weigh_date,weight_kg), "
             "health_events(id,animal_id,event_type_id,event_date,disease_id,cost,note), diseases(id,code,name), "
             "pens(id,code,name,capacity), pen_assignments(id,animal_id,pen_id,assigned_date,removed_date), "

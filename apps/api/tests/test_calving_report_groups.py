@@ -12,6 +12,7 @@ from app.modules.animal.lookups import AnimalStatus, BirthType, Breed, EntrySour
 from app.modules.animal.models import Animal
 from app.modules.breeding.lookups import PregnancyCheckMethod, PregnancyResult, ServiceMethod
 from app.modules.breeding.models import BreedingEvent, PregnancyCheck
+from app.modules.genetic_resource.models import Sire
 from app.modules.reports.service import list_bred_animals, list_calvings
 
 
@@ -148,3 +149,51 @@ def test_calving_report_groups_and_lifetime_mother_counters() -> None:
     bred = list_bred_animals(db, today=date(2026, 8, 20))
     dam_b_bred = next(b for b in bred if b.animal_id == dam_b.id)
     assert dam_b_bred.service_attempt_count == 1
+
+
+def test_pregnancy_check_direct_sire_id_populates_father_without_breeding_event() -> None:
+    db = _make_session()
+
+    active = AnimalStatus(code="AKTIF", name="Aktif")
+    breed = Breed(code="HEREFORD", name="Hereford")
+    female = Gender(code="DISI", name="Dişi")
+    entry_birth = EntrySource(code="DOGUM", name="Doğum")
+    atik = PregnancyResult(code="ATIK", name="Atık")
+    gozlem = PregnancyCheckMethod(code="GOZLEM", name="Saha Gözlemi")
+    db.add_all([active, breed, female, entry_birth, atik, gozlem])
+    db.flush()
+
+    dam = Animal(
+        id=uuid.uuid4(),
+        tag_number="3001",
+        breed_id=breed.id,
+        gender_id=female.id,
+        entry_source_id=entry_birth.id,
+        entry_date=date(2023, 1, 1),
+        birth_date=date(2022, 1, 1),
+        status_id=active.id,
+    )
+    ext_sire = Sire(name="HEREFORD-42", breed_id=breed.id, is_external=True)
+    db.add_all([dam, ext_sire])
+    db.flush()
+
+    # Hic tohumlama (BreedingEvent) yok; baba dogrudan PregnancyCheck.sire_id uzerinden girilmis
+    db.add(
+        PregnancyCheck(
+            breeding_event_id=None,
+            dam_id=dam.id,
+            sire_id=ext_sire.id,
+            check_date=date(2026, 7, 15),
+            method_id=gozlem.id,
+            result_id=atik.id,
+            note="Tohumlama kayıtsız atık",
+        )
+    )
+    db.commit()
+
+    rows = list_calvings(db, date(2026, 1, 1), date(2026, 12, 31))
+    assert len(rows) == 1
+    assert rows[0].event_group == "3. Atıklar"
+    assert rows[0].tag_number == "3001-ATIK-1"
+    assert rows[0].father_sire_name == "HEREFORD-42"
+

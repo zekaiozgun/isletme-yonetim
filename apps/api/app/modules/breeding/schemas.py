@@ -40,6 +40,7 @@ class BreedingEventRead(BreedingEventCreate):
 class PregnancyCheckCreate(BaseModel):
     breeding_event_id: int | None = None
     dam_id: uuid.UUID | None = None
+    sire_id: int | None = None
     check_date: date
     method_id: int
     result_id: int

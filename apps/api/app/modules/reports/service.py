@@ -782,6 +782,7 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
         .options(
             joinedload(PregnancyCheck.result),
             joinedload(PregnancyCheck.dam),
+            joinedload(PregnancyCheck.sire).joinedload(Sire.animal),
             joinedload(PregnancyCheck.breeding_event).joinedload(BreedingEvent.dam),
             joinedload(PregnancyCheck.breeding_event).joinedload(BreedingEvent.sire_animal),
             joinedload(PregnancyCheck.breeding_event)
@@ -794,12 +795,17 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
     )
     all_losses = list(db.scalars(loss_stmt).all())
 
-    # breeding_event_id bos olan kayitlarda babayi bulabilmek icin ilgili
-    # annelerin tohumlama gecmisini tek sorguda cek.
+    # breeding_event_id ve sire_id bos olan kayitlarda babayi bulabilmek icin
+    # ilgili annelerin tohumlama gecmisini tek sorguda cek.
     loss_dam_ids: set[uuid.UUID] = set()
     for check in all_losses:
         dam = check.dam or (check.breeding_event.dam if check.breeding_event is not None else None)
-        if dam is not None and check.breeding_event is None and start_date <= check.check_date <= end_date:
+        if (
+            dam is not None
+            and check.breeding_event is None
+            and check.sire_id is None
+            and start_date <= check.check_date <= end_date
+        ):
             loss_dam_ids.add(dam.id)
 
     breeds_by_dam: dict[uuid.UUID, list[BreedingEvent]] = {}
@@ -835,6 +841,8 @@ def list_calvings(db: Session, start_date: date, end_date: date) -> list[Calving
         father_label: str | None = None
         if check.breeding_event is not None:
             father_label = _breeding_event_sire_label(check.breeding_event)
+        elif check.sire is not None:
+            father_label = check.sire.display_name
         else:
             for ev in breeds_by_dam.get(dam.id, []):
                 gap = (check.check_date - ev.service_date).days
