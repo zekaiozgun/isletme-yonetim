@@ -64,6 +64,8 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
     allSires,
     damBreedingEvents,
     serviceMethods,
+    damPregnancyChecks,
+    pregnancyResults,
     evaluations,
     evaluationReasons,
     evaluationPriorities,
@@ -89,6 +91,8 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
     apiGetSafe<ApiRecord[]>('/genetic-resource/sires', []),
     apiGetSafe<ApiRecord[]>(`/breeding-events?dam_id=${id}`, []),
     apiGetSafe<ApiRecord[]>('/breeding-events/service-methods', []),
+    apiGetSafe<ApiRecord[]>(`/breeding-events/pregnancy-checks?dam_id=${id}`, []),
+    apiGetSafe<ApiRecord[]>('/breeding-events/pregnancy-results', []),
     apiGetSafe<ApiRecord[]>(`/evaluations/animals/${id}`, []),
     apiGetSafe<ApiRecord[]>('/evaluations/reasons', []),
     apiGetSafe<ApiRecord[]>('/evaluations/priorities', []),
@@ -132,6 +136,101 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
   const offspringList = [...offspringAsMother, ...offspringAsSire].sort((a, b) =>
     String(a.birth_date).localeCompare(String(b.birth_date))
   );
+
+  // Anneye ait OLU_DOGUM ve ATIK kayıtları (kronolojik, yaşam boyu sayaçla
+  // {AnneKüpe}-OLU-N / {AnneKüpe}-ATIK-N) ve her bir doğum/kayıp için o
+  // gebelik döngüsündeki tohumlama sayısı.
+  const resultCodeById = new Map(pregnancyResults.map((r) => [String(r.id), String(r.code ?? '')]));
+  const damLossChecks = damPregnancyChecks
+    .filter((c) => {
+      const code = resultCodeById.get(String(c.result_id));
+      return code === 'OLU_DOGUM' || code === 'ATIK';
+    })
+    .slice()
+    .sort((a, b) => String(a.check_date).localeCompare(String(b.check_date)) || Number(a.id) - Number(b.id));
+
+  let stillbirthSeq = 0;
+  let abortionSeq = 0;
+  const damLossItems = damLossChecks.map((c) => {
+    const isStillbirth = resultCodeById.get(String(c.result_id)) === 'OLU_DOGUM';
+    const seq = isStillbirth ? ++stillbirthSeq : ++abortionSeq;
+    return {
+      key: `loss-${String(c.id)}`,
+      kind: (isStillbirth ? 'stillbirth' : 'abortion') as 'stillbirth' | 'abortion',
+      eventDate: String(c.check_date),
+      tagNumber: `${String(animal.tag_number)}-${isStillbirth ? 'OLU' : 'ATIK'}-${seq}`,
+      statusName: isStillbirth ? 'Ölü Doğum' : 'Atık',
+      note: c.note ? String(c.note) : null,
+    };
+  });
+
+  // Her doğum/kayıp olayı için bir önceki doğum/kayıptan sonra (ve bu olaydan
+  // önce) yapılan tohumlama sayısı. İkiz doğumlar aynı tarihi paylaştığı için
+  // benzersiz tarihler üzerinden önceki sınır bulunur.
+  const damEventDates = Array.from(
+    new Set([
+      ...offspringAsMother.map((o) => String(o.birth_date)),
+      ...damLossItems.map((l) => l.eventDate),
+    ])
+  ).sort((a, b) => a.localeCompare(b));
+
+  const damServiceDates = damBreedingEvents
+    .map((b) => String(b.service_date))
+    .filter(Boolean);
+
+  function countServicesForCycle(eventDate: string): number | null {
+    let prevDate: string | null = null;
+    for (const d of damEventDates) {
+      if (d < eventDate) prevDate = d;
+      else break;
+    }
+    const count = damServiceDates.filter((sd) => sd < eventDate && (!prevDate || sd > prevDate)).length;
+    return count > 0 ? count : null;
+  }
+
+  interface BirthTimelineItem {
+    key: string;
+    kind: 'live' | 'stillbirth' | 'abortion';
+    eventDate: string;
+    tagNumber: string;
+    animalId?: string;
+    genderName?: string;
+    statusName: string;
+    note?: string | null;
+    serviceCount: number | null;
+  }
+
+  const motherOffspringIds = new Set(offspringAsMother.map((o) => String(o.animal_id)));
+  const birthTimeline: BirthTimelineItem[] = [
+    ...offspringList.map((o) => {
+      const oid = String(o.animal_id);
+      const eventDate = String(o.birth_date);
+      return {
+        key: `live-${oid}`,
+        kind: 'live' as const,
+        eventDate,
+        tagNumber: String(o.tag_number),
+        animalId: oid,
+        genderName: String(o.gender_name ?? '—'),
+        statusName: String(o.status_name ?? '—'),
+        serviceCount: motherOffspringIds.has(oid) ? countServicesForCycle(eventDate) : null,
+      };
+    }),
+    ...damLossItems.map((l) => ({
+      ...l,
+      serviceCount: countServicesForCycle(l.eventDate),
+    })),
+  ].sort((a, b) => a.eventDate.localeCompare(b.eventDate));
+
+  const hasPregnancyLosses = damLossItems.length > 0;
+  const birthSectionSummaryParts = [
+    offspringList.length > 0 ? `${offspringList.length} canlı` : null,
+    stillbirthSeq > 0 ? `${stillbirthSeq} ölü doğum` : null,
+    abortionSeq > 0 ? `${abortionSeq} atık` : null,
+  ].filter(Boolean);
+  const birthSectionTitle = hasPregnancyLosses
+    ? `Doğumlar & Kayıplar (${birthSectionSummaryParts.join(' · ')})`
+    : `Yavrular (${offspringList.length})`;
 
   // Yavrularin olum ve saglik kayitlari (profilde + PDF'te hemen yavrunun
   // altinda gosterilmek uzere). Sadece yavru varsa tek bir /health-events
@@ -304,12 +403,22 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
         formatMedicationsText(h.medications),
       ]),
   });
-  if (offspringList.length > 0) {
+  if (birthTimeline.length > 0) {
     pdfTables.push({
-      title: 'Yavrular',
-      columns: ['Doğum Tarihi', 'Küpe No', 'D/E', 'Statü', 'Ölüm / Sağlık Geçmişi'],
-      rows: offspringList.map((o) => {
-        const oid = String(o.animal_id);
+      title: hasPregnancyLosses ? 'Doğumlar & Kayıplar' : 'Yavrular',
+      columns: ['Tarih', 'Küpe / Kod', 'D/E', 'Statü', 'Ölüm / Sağlık / Not'],
+      rows: birthTimeline.map((item) => {
+        const serviceSuffix = item.serviceCount !== null ? ` (${item.serviceCount} tohumlama)` : '';
+        if (item.kind !== 'live') {
+          return [
+            formatDateDMY(item.eventDate),
+            `${item.tagNumber}${serviceSuffix}`,
+            '—',
+            item.statusName,
+            item.note ? item.note : '—',
+          ];
+        }
+        const oid = item.animalId!;
         const oDeath = offspringDeathMap.get(oid);
         const oHealth = offspringHealthMap.get(oid) ?? [];
         const detailParts: string[] = [];
@@ -330,10 +439,10 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
           detailParts.push(segments.join(' '));
         }
         return [
-          formatDateDMY(o.birth_date),
-          String(o.tag_number),
-          String(o.gender_name ?? '—'),
-          String(o.status_name ?? '—'),
+          formatDateDMY(item.eventDate),
+          `${item.tagNumber}${serviceSuffix}`,
+          item.genderName ?? '—',
+          item.statusName,
           detailParts.length > 0 ? detailParts.join(' ; ') : '—',
         ];
       }),
@@ -464,19 +573,47 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
-          {(offspringAsMother.length > 0 || offspringAsSire.length > 0 || genderName === 'Dişi' || selfAsSire) && (
-            <Section title={`Yavrular (${offspringList.length})`}>
-              {offspringList.length === 0 ? (
+          {(birthTimeline.length > 0 || genderName === 'Dişi' || selfAsSire) && (
+            <Section title={birthSectionTitle}>
+              {birthTimeline.length === 0 ? (
                 <p className="text-sm text-slate-500">
-                  {selfAsSire ? 'Bu hayvan bir damızlık boğa olarak kayıtlı, henüz yavrusu yok.' : 'Henüz kayıtlı yavrusu yok.'}
+                  {selfAsSire ? 'Bu hayvan bir damızlık boğa olarak kayıtlı, henüz yavrusu yok.' : 'Henüz kayıtlı yavrusu veya gebelik kaybı yok.'}
                 </p>
               ) : (
                 <div className="divide-y divide-slate-200 rounded border border-slate-200 bg-white">
-                  {offspringList.map((o) => {
-                    const oid = String(o.animal_id);
+                  {birthTimeline.map((item) => {
+                    if (item.kind !== 'live') {
+                      const isStillbirth = item.kind === 'stillbirth';
+                      const rowTint = isStillbirth ? 'bg-amber-50/50' : 'bg-rose-50/50';
+                      const tagTone = isStillbirth ? 'text-amber-950' : 'text-rose-950';
+                      const badgeTone = isStillbirth
+                        ? 'bg-amber-100 text-amber-900'
+                        : 'bg-rose-100 text-rose-900';
+                      return (
+                        <div key={item.key} className={`px-3 py-2.5 text-sm ${rowTint}`}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                              <span className={`font-semibold ${tagTone}`}>{item.tagNumber}</span>
+                              <span className="text-xs text-slate-600">{formatDateDMY(item.eventDate)}</span>
+                              {item.serviceCount !== null && (
+                                <span className="text-xs font-medium text-slate-600">
+                                  ({item.serviceCount} tohumlama)
+                                </span>
+                              )}
+                            </div>
+                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badgeTone}`}>
+                              {item.statusName}
+                            </span>
+                          </div>
+                          {item.note && <p className="mt-1 text-xs text-slate-600">{item.note}</p>}
+                        </div>
+                      );
+                    }
+
+                    const oid = item.animalId!;
                     const oDeath = offspringDeathMap.get(oid);
                     const oHealth = offspringHealthMap.get(oid) ?? [];
-                    const oStatus = String(o.status_name ?? '—');
+                    const oStatus = item.statusName;
                     const oStatusTone =
                       oStatus === 'Aktif'
                         ? 'bg-emerald-100 text-emerald-800'
@@ -486,14 +623,19 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
                     const oDeathReason = oDeath ? (findName(deathReasons, oDeath.death_reason_id) ?? 'Belirtilmemiş') : null;
 
                     return (
-                      <div key={oid} className="px-3 py-2.5 text-sm">
+                      <div key={item.key} className="px-3 py-2.5 text-sm">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                             <Link href={`/animals/${oid}/profile`} className="font-semibold text-slate-900 hover:underline">
-                              {String(o.tag_number)}
+                              {item.tagNumber}
                             </Link>
-                            <span className="text-xs text-slate-500">{formatDateDMY(o.birth_date)}</span>
-                            <span className="text-xs text-slate-500">{String(o.gender_name ?? '—')}</span>
+                            <span className="text-xs text-slate-500">{formatDateDMY(item.eventDate)}</span>
+                            <span className="text-xs text-slate-500">{item.genderName ?? '—'}</span>
+                            {item.serviceCount !== null && (
+                              <span className="text-xs font-medium text-slate-600">
+                                ({item.serviceCount} tohumlama)
+                              </span>
+                            )}
                           </div>
                           <div className="flex items-center gap-1.5">
                             {oHealth.length > 0 && (

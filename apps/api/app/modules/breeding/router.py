@@ -61,9 +61,11 @@ def create_pregnancy_check(payload: PregnancyCheckCreate, db: Session = Depends(
 
 @router.get("/pregnancy-checks", response_model=list[PregnancyCheckRead])
 def list_all_pregnancy_checks(
-    breeding_event_id: int | None = None, db: Session = Depends(get_db)
+    breeding_event_id: int | None = None,
+    dam_id: uuid.UUID | None = None,
+    db: Session = Depends(get_db),
 ) -> list[PregnancyCheckRead]:
-    return service.list_pregnancy_checks(db, breeding_event_id=breeding_event_id)
+    return service.list_pregnancy_checks(db, breeding_event_id=breeding_event_id, dam_id=dam_id)
 
 
 @router.get("/{breeding_event_id}/pregnancy-checks", response_model=list[PregnancyCheckRead])
