@@ -524,3 +524,36 @@ export async function checkInbreedingAction(
     return { error: 'Kontrol başarısız oldu.' };
   }
 }
+
+export interface AnnualKpisData {
+  averageCalvingIntervalDays: number | null;
+  annualLossRate: number | null;
+  weaningRatePer100Cows: number | null;
+  weanedCalfCount: number;
+  weaningDamCount: number;
+}
+
+/** Günlük Özet sayfasındaki katlanabilir "Yıllık Performans Özeti" bölümü
+ * açıldığında 3 ağır yıllık KPI'yı isteğe bağlı olarak çeker. */
+export async function fetchAnnualKpisAction(): Promise<{ data?: AnnualKpisData; error?: string }> {
+  try {
+    const data = await apiGet<{
+      average_calving_interval_days: number | null;
+      annual_loss_rate: number | null;
+      weaning_rate_per_100_cows: number | null;
+      weaned_calf_count: number;
+      weaning_dam_count: number;
+    }>('/reports/dashboard-summary');
+    return {
+      data: {
+        averageCalvingIntervalDays: data.average_calving_interval_days ?? null,
+        annualLossRate: data.annual_loss_rate ?? null,
+        weaningRatePer100Cows: data.weaning_rate_per_100_cows ?? null,
+        weanedCalfCount: data.weaned_calf_count ?? 0,
+        weaningDamCount: data.weaning_dam_count ?? 0,
+      },
+    };
+  } catch {
+    return { error: 'Yıllık göstergeler yüklenemedi.' };
+  }
+}

@@ -43,15 +43,9 @@ def test_sold_and_dead_animal_valuation_freezes_try_and_usd_at_exit_date() -> No
     # Yas bazli buyume cipalari (3 ay -> 30.000 TL, 6 ay -> 60.000 TL, 12 ay -> 120.000 TL)
     db.add_all(
         [
-            GrowthValuationCheckpoint(
-                gender_id=male.id, age_category_code="AGE_3", effective_date=date(2026, 1, 1), unit_value_try=Decimal("30000")
-            ),
-            GrowthValuationCheckpoint(
-                gender_id=male.id, age_category_code="AGE_6", effective_date=date(2026, 1, 1), unit_value_try=Decimal("60000")
-            ),
-            GrowthValuationCheckpoint(
-                gender_id=male.id, age_category_code="AGE_12", effective_date=date(2026, 1, 1), unit_value_try=Decimal("120000")
-            ),
+            GrowthValuationCheckpoint(gender_id=male.id, category_code="AGE_3", value_try=Decimal("30000")),
+            GrowthValuationCheckpoint(gender_id=male.id, category_code="AGE_6", value_try=Decimal("60000")),
+            GrowthValuationCheckpoint(gender_id=male.id, category_code="AGE_12", value_try=Decimal("120000")),
             ExchangeRate(rate_date=date(2026, 1, 1), usd_try_selling=Decimal("30.0000")),
             ExchangeRate(rate_date=date(2026, 7, 1), usd_try_selling=Decimal("35.0000")),
             ExchangeRate(rate_date=date(2026, 12, 25), usd_try_selling=Decimal("50.0000")),

@@ -1,18 +1,9 @@
 import Link from 'next/link';
 import { apiGetSafe, type ApiRecord } from '@/lib/api';
-import { groupedResources } from '@/lib/resources';
-import { StatTile } from '@/components/StatTile';
+import { AnnualKpisPanel } from '@/components/AnnualKpisPanel';
 
 function asNumber(value: unknown): number {
   return typeof value === 'number' ? value : 0;
-}
-
-function formatPercent(value: unknown): string {
-  return typeof value === 'number' ? `%${value}` : '—';
-}
-
-function formatDaysValue(value: unknown): string {
-  return typeof value === 'number' ? `${value} gün` : '—';
 }
 
 interface AttentionItem {
@@ -79,30 +70,29 @@ function formatDaysUntil(value: unknown): string {
   return `${value} gün`;
 }
 
+interface DailyOverviewResponse {
+  inventory?: ApiRecord;
+  herd_status_summary?: ApiRecord[];
+  pen_occupancy?: ApiRecord[];
+  breeding_candidates?: ApiRecord[];
+  bred_animals?: ApiRecord[];
+  withdrawal_periods?: ApiRecord[];
+  pen_occupancy_rate?: number | null;
+}
+
 export default async function DashboardPage() {
-  const groups = groupedResources();
+  // 7 ayrı ağır API isteği (ve mükerrer sorgular) yerine tek birleşik
+  // /reports/daily-overview isteği; ağır yıllık KPI'lar alttaki katlanabilir
+  // panelde yalnızca kullanıcı açtığında yüklenir.
+  const overview = await apiGetSafe<DailyOverviewResponse>('/reports/daily-overview', {});
 
-  const [summary, inventory, herdStatusSummary, penOccupancy, breedingCandidates, bredAnimals, withdrawalPeriods] =
-    await Promise.all([
-      apiGetSafe<ApiRecord>('/reports/dashboard-summary', {}),
-      apiGetSafe<ApiRecord>('/reports/herd-inventory', {}),
-      apiGetSafe<ApiRecord[]>('/reports/herd-status-summary', []),
-      apiGetSafe<ApiRecord[]>('/reports/pen-occupancy', []),
-      apiGetSafe<ApiRecord[]>('/reports/breeding-candidates', []),
-      apiGetSafe<ApiRecord[]>('/reports/bred-animals', []),
-      apiGetSafe<ApiRecord[]>('/reports/withdrawal-periods', []),
-    ]);
-
-  const occupancyRate = typeof summary.pen_occupancy_rate === 'number' ? summary.pen_occupancy_rate : null;
-  const calvingInterval = typeof summary.average_calving_interval_days === 'number' ? summary.average_calving_interval_days : null;
-  const annualLossRate = typeof summary.annual_loss_rate === 'number' ? summary.annual_loss_rate : null;
-  const weaningRate = typeof summary.weaning_rate_per_100_cows === 'number' ? summary.weaning_rate_per_100_cows : null;
-  const weanedCalfCount = asNumber(summary.weaned_calf_count);
-  const weaningDamCount = asNumber(summary.weaning_dam_count);
-  const weaningSubtitle =
-    weaningDamCount > 0
-      ? `${weanedCalfCount} sütten kesilen / ${weaningDamCount} anaç`
-      : 'Henüz sonuçlanan kayıt yok';
+  const inventory = overview.inventory ?? {};
+  const herdStatusSummary = overview.herd_status_summary ?? [];
+  const penOccupancy = overview.pen_occupancy ?? [];
+  const breedingCandidates = overview.breeding_candidates ?? [];
+  const bredAnimals = overview.bred_animals ?? [];
+  const withdrawalPeriods = overview.withdrawal_periods ?? [];
+  const occupancyRate = typeof overview.pen_occupancy_rate === 'number' ? overview.pen_occupancy_rate : null;
 
   const breedingNeeded: AttentionItem[] = breedingCandidates
     .filter((c) => c.reason_code !== 'postpartum_waiting')
@@ -146,7 +136,7 @@ export default async function DashboardPage() {
         </Link>
       </div>
       <h1 className="mb-1 text-2xl font-semibold text-slate-900">Günlük Özet</h1>
-      <p className="mb-6 text-slate-500">Sürünün güncel durumu ve dikkat gerektiren kayıtlar.</p>
+      <p className="mb-6 text-slate-500">Sürünün güncel durumu ve bugün dikkat gerektiren kayıtlar.</p>
 
       <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Bugün Dikkat Gerekenler</h2>
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -176,35 +166,7 @@ export default async function DashboardPage() {
         />
       </div>
 
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        <StatTile
-          label="Padok Doluluk Oranı"
-          value={formatPercent(occupancyRate)}
-          href="/reports/pen-occupancy"
-          status={occupancyRate !== null && occupancyRate >= 100 ? 'critical' : 'neutral'}
-        />
-        <StatTile
-          label="Ort. Buzağılama Aralığı"
-          value={formatDaysValue(calvingInterval)}
-          href="/reports/calving-intervals"
-          status={calvingInterval !== null && calvingInterval > 400 ? 'warning' : 'neutral'}
-        />
-        <StatTile
-          label="Yıllık Kayıp Oranı"
-          value={formatPercent(annualLossRate)}
-          href="/reports/deaths"
-          status={annualLossRate !== null && annualLossRate >= 10 ? 'critical' : 'neutral'}
-        />
-        <StatTile
-          label="Sütten Kesim Oranı (Son 12 Ay)"
-          value={formatPercent(weaningRate)}
-          subtitle={weaningSubtitle}
-          href="/reports/calf-loss-analysis"
-          status="neutral"
-        />
-      </div>
-
-      <div className="mb-8 grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="rounded border border-slate-200 p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Sürü Durum Özeti</h2>
@@ -246,7 +208,22 @@ export default async function DashboardPage() {
         </div>
 
         <div className="rounded border border-slate-200 p-4">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Padok Doluluk</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Padok Doluluk</h2>
+            {occupancyRate !== null && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  occupancyRate >= 100
+                    ? 'bg-red-100 text-red-800'
+                    : occupancyRate >= 85
+                      ? 'bg-amber-100 text-amber-800'
+                      : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                Toplam %{occupancyRate}
+              </span>
+            )}
+          </div>
           {penOccupancy.length === 0 ? (
             <p className="text-sm text-slate-500">Henüz padok kaydı yok.</p>
           ) : (
@@ -279,23 +256,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Hızlı Erişim</h2>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {groups.map((group) => (
-          <div key={group.group} className="rounded border border-slate-200 p-4">
-            <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500">{group.group}</h3>
-            <ul className="space-y-1">
-              {group.items.map((resource) => (
-                <li key={resource.slug}>
-                  <Link href={`/${resource.slug}`} className="text-sm text-slate-700 hover:text-slate-900 hover:underline">
-                    {resource.title}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
+      <AnnualKpisPanel penOccupancyRate={occupancyRate} />
     </div>
   );
 }

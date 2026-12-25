@@ -22,6 +22,7 @@ from app.modules.reports.schemas import (
     CalfLossAnalysisRead,
     CalvingIntervalRead,
     CalvingRead,
+    DailyOverviewRead,
     DailyRationCostRead,
     DashboardSummaryRead,
     DeathLossReportRead,
@@ -254,6 +255,14 @@ def genetic_composition(db: Session = Depends(get_db)) -> list[GeneticCompositio
 @router.get("/dashboard-summary", response_model=DashboardSummaryRead)
 def dashboard_summary(db: Session = Depends(get_db)) -> DashboardSummaryRead:
     return service.get_dashboard_summary(db)
+
+
+@router.get("/daily-overview", response_model=DailyOverviewRead)
+def daily_overview(
+    include_kpis: bool = Query(False),
+    db: Session = Depends(get_db),
+) -> DailyOverviewRead:
+    return service.get_daily_overview(db, include_kpis=include_kpis)
 
 
 @router.get("/pen-efficiency", response_model=list[PenEfficiencyRead])

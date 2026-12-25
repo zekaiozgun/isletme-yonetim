@@ -58,6 +58,7 @@ from app.modules.reports.schemas import (
     CalfLossAnalysisRead,
     CalvingIntervalRead,
     CalvingRead,
+    DailyOverviewRead,
     DailyRationCostRead,
     DashboardSummaryRead,
     DeathLossReportRead,
@@ -2458,6 +2459,73 @@ def get_dashboard_summary(db: Session, today: date | None = None) -> DashboardSu
         repeat_breeder_count=sum(1 for c in breeding_candidates if c.reason == "Tekrar Kızgınlık / Boş"),
         calves_count=inventory.calves_count,
         heifers_steers_count=inventory.heifers_steers_count,
+        pen_occupancy_rate=pen_occupancy_rate,
+        average_calving_interval_days=average_calving_interval,
+        annual_loss_rate=annual_loss_rate,
+        weaning_rate_per_100_cows=weaning_rate_per_100_cows,
+        weaned_calf_count=weaned_count,
+        weaning_dam_count=dam_count,
+    )
+
+
+def get_daily_overview(db: Session, today: date | None = None, include_kpis: bool = False) -> DailyOverviewRead:
+    """Gunluk Ozet (/dashboard) sayfasi icin tek birlesik servis.
+    Her alt raporu yalnizca 1 kez hesaplar (eski 7 paralel istekteki
+    mukerrer sorgulari ortadan kaldirir). Yillik agir KPI'lar sadece
+    include_kpis=True istendiginde hesaplanir."""
+    today = today or today_istanbul()
+    inventory = get_herd_inventory(db, today)
+    herd_status_summary = list_herd_status_summary(db, today)
+    pen_occupancy = list_pen_occupancy(db)
+    breeding_candidates = list_breeding_candidates(db, today)
+    bred_animals = list_bred_animals(db, today)
+    withdrawal_periods = list_active_withdrawal_periods(db, today)
+
+    capacities = [p for p in pen_occupancy if p.capacity]
+    pen_occupancy_rate = (
+        round(sum(p.current_count for p in capacities) / sum(p.capacity for p in capacities) * 100, 1)
+        if capacities
+        else None
+    )
+
+    average_calving_interval: float | None = None
+    annual_loss_rate: float | None = None
+    weaning_rate_per_100_cows: float | None = None
+    weaned_count = 0
+    dam_count = 0
+
+    if include_kpis:
+        calving_intervals = list_calving_intervals(db)
+        summary_interval = next((r for r in calving_intervals if r.is_summary), None)
+        average_calving_interval = summary_interval.interval_days if summary_interval else None
+
+        yearly_losses = [
+            r for r in list_death_losses(db, today - timedelta(days=365), today, today) if not r.is_summary
+        ]
+        total_deaths = sum(r.death_count for r in yearly_losses)
+        total_active_for_loss = sum(r.current_active_count for r in yearly_losses)
+        annual_loss_rate = (
+            round(total_deaths / (total_deaths + total_active_for_loss) * 100, 1)
+            if (total_deaths + total_active_for_loss) > 0
+            else None
+        )
+
+        resolved_calf_losses = [
+            r
+            for r in list_calf_loss_analysis(db, today - timedelta(days=365), today, today)
+            if r.outcome_category != "Büyüme Döneminde"
+        ]
+        weaned_count = sum(1 for r in resolved_calf_losses if r.outcome_category == "Sütten Kesildi")
+        dam_count = len({r.mother_tag_number for r in resolved_calf_losses if r.mother_tag_number is not None})
+        weaning_rate_per_100_cows = round(weaned_count / dam_count * 100, 1) if dam_count > 0 else None
+
+    return DailyOverviewRead(
+        inventory=inventory,
+        herd_status_summary=herd_status_summary,
+        pen_occupancy=pen_occupancy,
+        breeding_candidates=breeding_candidates,
+        bred_animals=bred_animals,
+        withdrawal_periods=withdrawal_periods,
         pen_occupancy_rate=pen_occupancy_rate,
         average_calving_interval_days=average_calving_interval,
         annual_loss_rate=annual_loss_rate,

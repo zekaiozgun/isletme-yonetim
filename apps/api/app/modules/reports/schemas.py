@@ -666,3 +666,23 @@ class DashboardSummaryRead(BaseModel):
     weaning_rate_per_100_cows: float | None = None
     weaned_calf_count: int = 0
     weaning_dam_count: int = 0
+
+
+class DailyOverviewRead(BaseModel):
+    """Gunluk Ozet (/dashboard) sayfasi icin tek birlesik veri paketi.
+    7 ayri HTTP istegi yerine tek sorgu oturumunda her bileseni YALNIZCA
+    1 kez hesaplar (mukerrer sorgulari onler). Agir yillik KPI'lar
+    (include_kpis=False iken) istenmedikce hic hesaplanmaz."""
+
+    inventory: HerdInventoryRead
+    herd_status_summary: list[HerdStatusSummaryRead]
+    pen_occupancy: list[PenOccupancyRead]
+    breeding_candidates: list[BreedingCandidateRead]
+    bred_animals: list[BredAnimalRead]
+    withdrawal_periods: list[WithdrawalPeriodRead]
+    pen_occupancy_rate: float | None = None
+    average_calving_interval_days: float | None = None
+    annual_loss_rate: float | None = None
+    weaning_rate_per_100_cows: float | None = None
+    weaned_calf_count: int = 0
+    weaning_dam_count: int = 0
