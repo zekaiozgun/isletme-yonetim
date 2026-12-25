@@ -302,6 +302,25 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
     valuation && valuation.entry_value_try !== null && valuation.entry_value_try !== undefined && Number(valuation.entry_value_try) !== 0
       ? ((Number(valuation.current_value_try) - Number(valuation.entry_value_try)) / Number(valuation.entry_value_try)) * 100
       : null;
+  const deltaUsdPercent =
+    valuation &&
+    valuation.entry_value_usd !== null &&
+    valuation.entry_value_usd !== undefined &&
+    Number(valuation.entry_value_usd) !== 0 &&
+    valuation.current_value_usd !== null &&
+    valuation.current_value_usd !== undefined
+      ? ((Number(valuation.current_value_usd) - Number(valuation.entry_value_usd)) / Number(valuation.entry_value_usd)) * 100
+      : null;
+  const isValuationFrozen = Boolean(valuation?.is_frozen);
+  const valuationAsOfDate = valuation?.as_of_date ? String(valuation.as_of_date) : null;
+  const currentValuationLabel =
+    isValuationFrozen && valuationAsOfDate
+      ? `Çıkış Tarihindeki Değer (${formatDateDMY(valuationAsOfDate)})`
+      : 'Güncel Tahmini Değer';
+  const usdDeltaLabel =
+    deltaUsdPercent !== null
+      ? ` (${deltaUsdPercent > 0 ? '+' : deltaUsdPercent < 0 ? '-' : ''}%${formatNumberTR(Math.abs(deltaUsdPercent), 1)} USD)`
+      : '';
 
   // Sayfadaki verilerin PDF Profili için yeniden şekillendirilmesi -
   // ekranda gösterilenle AYNI veriler, backend'in genel-amaçlı çok-tablolu
@@ -340,10 +359,11 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
         .join(' · '),
     },
     {
-      label: 'Güncel Tahmini Değer',
+      label: currentValuationLabel,
       value: valuation ? formatCurrencyTRY(valuation.current_value_try) : '—',
       sublabel: [
-        valuation ? `≈ ${formatUsdValue(valuation.current_value_usd)}` : null,
+        valuation ? `≈ ${formatUsdValue(valuation.current_value_usd)}${usdDeltaLabel}` : null,
+        isValuationFrozen && valuationAsOfDate ? `${formatDateDMY(valuationAsOfDate)} kuru (sabit)` : null,
         valuation
           ? `${formatValuationStatus(valuation.current_value_status_code)} · ${formatSourceCode(valuation.current_value_source_code)}`
           : null,
@@ -881,11 +901,11 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
             </p>
           </div>
           <div>
-            <div className="flex items-baseline gap-2">
-              <p className="text-xs text-slate-500">Güncel Tahmini Değer</p>
+            <div className="flex flex-wrap items-baseline gap-2">
+              <p className="text-xs text-slate-500">{currentValuationLabel}</p>
               {deltaPercent !== null && (
                 <span className={`text-xs font-medium ${deltaPercent < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
-                  {deltaPercent > 0 ? '+' : deltaPercent < 0 ? '-' : ''}%{formatNumberTR(Math.abs(deltaPercent), 1)}
+                  {deltaPercent > 0 ? '+' : deltaPercent < 0 ? '-' : ''}%{formatNumberTR(Math.abs(deltaPercent), 1)} TL
                 </span>
               )}
             </div>
@@ -893,7 +913,20 @@ export default async function AnimalProfilePage({ params }: { params: Promise<{ 
               {valuation ? formatCurrencyTRY(valuation.current_value_try) : '—'}
             </p>
             <p className="text-xs text-slate-400">
-              {valuation ? `≈ ${formatUsdValue(valuation.current_value_usd)} · ` : ''}
+              {valuation ? (
+                <>
+                  ≈ {formatUsdValue(valuation.current_value_usd)}
+                  {deltaUsdPercent !== null && (
+                    <span className={`font-medium ${deltaUsdPercent < 0 ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {usdDeltaLabel}
+                    </span>
+                  )}
+                  {' · '}
+                </>
+              ) : (
+                ''
+              )}
+              {isValuationFrozen && valuationAsOfDate ? `${formatDateDMY(valuationAsOfDate)} kuru · ` : ''}
               {valuation
                 ? `${formatValuationStatus(valuation.current_value_status_code)} · ${formatSourceCode(valuation.current_value_source_code)}`
                 : ''}

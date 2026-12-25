@@ -564,6 +564,9 @@ class AnimalValuationRead(BaseModel):
     current_value_usd: Decimal
     current_value_source_code: str
     current_value_status_code: str
+    as_of_date: date | None = None
+    is_frozen: bool = False
+    frozen_reason: str | None = None
 
 
 class HerdProfitLossRead(BaseModel):

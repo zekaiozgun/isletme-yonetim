@@ -3776,10 +3776,30 @@ def get_animal_valuation(db: Session, animal_id: uuid.UUID, as_of_date: date | N
     fazladan sorgu maliyeti onemsizdir - kod tekrari yerine
     list_herd_animal_market_values'un AYNI, zaten test edilmis
     yapi taslarini (bkz. _CostContext/_AssetContext) yeniden kullanir."""
-    as_of_date = as_of_date or today_istanbul()
+    requested_date = as_of_date or today_istanbul()
     animal = db.get(Animal, animal_id)
     if animal is None:
         return None
+
+    # Hayvan satildi/kesildi veya olduyse, cikis tarihinden sonraki fiyat/kur
+    # artislarina tabi olmaz: hem TL hem USD degeri cikis gununde dondurulur.
+    sale = db.scalar(select(Sale).where(Sale.animal_id == animal_id).order_by(Sale.sale_date).limit(1))
+    death = db.scalar(select(Death).where(Death.animal_id == animal_id).order_by(Death.death_date).limit(1))
+    exit_candidates: list[tuple[date, str]] = []
+    if sale is not None:
+        exit_candidates.append((sale.sale_date, "Satış/Kesim"))
+    if death is not None:
+        exit_candidates.append((death.death_date, "Ölüm"))
+
+    effective_date = requested_date
+    is_frozen = False
+    frozen_reason: str | None = None
+    if exit_candidates:
+        exit_date, exit_label = min(exit_candidates, key=lambda x: x[0])
+        if requested_date >= exit_date:
+            effective_date = exit_date
+            is_frozen = True
+            frozen_reason = exit_label
 
     entry_value_usd = (
         _round_money(_try_to_usd(db, animal.entry_value, animal.entry_date))
@@ -3788,13 +3808,13 @@ def get_animal_valuation(db: Session, animal_id: uuid.UUID, as_of_date: date | N
     )
 
     growth_checkpoints_by_gender, mature_checkpoints_by_gender = _checkpoint_maps(db)
-    rate = fx_service.get_cached_usd_try_rate(db, as_of_date)
+    rate = fx_service.get_cached_usd_try_rate(db, effective_date)
     cost_ctx = _build_cost_context(db)
     asset_ctx = _build_asset_context(db)
     current_try, current_usd, source_code = _estimated_market_value_usd_try_ctx(
-        db, cost_ctx, asset_ctx, animal, as_of_date, growth_checkpoints_by_gender, mature_checkpoints_by_gender, rate
+        db, cost_ctx, asset_ctx, animal, effective_date, growth_checkpoints_by_gender, mature_checkpoints_by_gender, rate
     )
-    status_code = _valuation_status_code_ctx(asset_ctx, animal, as_of_date, growth_checkpoints_by_gender)
+    status_code = _valuation_status_code_ctx(asset_ctx, animal, effective_date, growth_checkpoints_by_gender)
 
     return AnimalValuationRead(
         entry_value_try=animal.entry_value,
@@ -3803,7 +3823,9 @@ def get_animal_valuation(db: Session, animal_id: uuid.UUID, as_of_date: date | N
         current_value_usd=current_usd,
         current_value_source_code=source_code,
         current_value_status_code=status_code,
-        as_of_date=as_of_date,
+        as_of_date=effective_date,
+        is_frozen=is_frozen,
+        frozen_reason=frozen_reason,
     )
 
 
