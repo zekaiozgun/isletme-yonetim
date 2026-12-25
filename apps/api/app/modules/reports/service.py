@@ -422,6 +422,41 @@ def _service_attempt_count(db: Session, dam_id: uuid.UUID, since: date | None) -
     return db.scalar(stmt) or 0
 
 
+def _bulk_service_dates_by_dam(db: Session) -> dict[uuid.UUID, list[date]]:
+    """Tum tohumlama tarihlerini anne bazinda tek sorguda yukler (N+1 onler)."""
+    by_dam: dict[uuid.UUID, list[date]] = {}
+    for dam_id, service_date in db.execute(select(BreedingEvent.dam_id, BreedingEvent.service_date)).all():
+        by_dam.setdefault(dam_id, []).append(service_date)
+    return by_dam
+
+
+def _bulk_confirmed_pregnancy_service_dates_by_dam(db: Session) -> dict[uuid.UUID, list[date]]:
+    """GEBE onayli gebelik kontrolu olan tohumlama tarihlerini anne bazinda tek sorguda yukler."""
+    stmt = (
+        select(BreedingEvent.dam_id, BreedingEvent.service_date)
+        .select_from(PregnancyCheck)
+        .join(BreedingEvent, PregnancyCheck.breeding_event_id == BreedingEvent.id)
+        .join(PregnancyResult, PregnancyCheck.result_id == PregnancyResult.id)
+        .where(PregnancyResult.code == CONFIRMED_PREGNANCY_RESULT_CODE)
+    )
+    by_dam: dict[uuid.UUID, list[date]] = {}
+    for dam_id, service_date in db.execute(stmt).all():
+        by_dam.setdefault(dam_id, []).append(service_date)
+    return by_dam
+
+
+def _count_attempts_from_cache(service_dates: list[date], since: date | None) -> int:
+    if since is None:
+        return len(service_dates)
+    return sum(1 for d in service_dates if d > since)
+
+
+def _returned_from_pregnancy_from_cache(
+    confirmed_dates: list[date], current_service_date: date, since: date | None
+) -> bool:
+    return any(d < current_service_date and (since is None or d > since) for d in confirmed_dates)
+
+
 def _latest_check_by_event(db: Session) -> dict[int, PregnancyCheck]:
     stmt = (
         select(PregnancyCheck)
@@ -529,7 +564,15 @@ _BREEDING_CANDIDATE_REASONS = {
 _BREEDING_CANDIDATE_REASON_ORDER = {"candidate_new": 0, "candidate_postpartum": 1, "open": 2, "postpartum_waiting": 3}
 
 
-def list_breeding_candidates(db: Session, today: date | None = None) -> list[BreedingCandidateRead]:
+def list_breeding_candidates(
+    db: Session,
+    today: date | None = None,
+    *,
+    _classified: list[tuple[Animal, _Classification]] | None = None,
+    _cycle_end_by_dam: dict[uuid.UUID, date] | None = None,
+    _service_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
+    _confirmed_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
+) -> list[BreedingCandidateRead]:
     """"Tekrar Kızgınlık / Boş Çıkanlar" burada AYRI bir rapor değildir -
     dört aday türünden biri (reason="Tekrar Kızgınlık / Boş") olarak bu
     listenin içindedir; eskiden ayrı bir rapor olarak da sunuluyordu ama
@@ -551,20 +594,30 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
     kullanici zaten "Post Partum" etiketinden bunun bilgi amacli oldugunu
     anlar."""
     today = today or today_istanbul()
-    last_cycle_end_by_dam = _latest_cycle_end_by_dam(db)
+    last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else _latest_cycle_end_by_dam(db)
+    classified = _classified if _classified is not None else _classify_all_active_females(db, today)
+    service_dates_by_dam = (
+        _service_dates_by_dam if _service_dates_by_dam is not None else _bulk_service_dates_by_dam(db)
+    )
+    confirmed_dates_by_dam = (
+        _confirmed_dates_by_dam
+        if _confirmed_dates_by_dam is not None
+        else _bulk_confirmed_pregnancy_service_dates_by_dam(db)
+    )
     entries: list[tuple[int, BreedingCandidateRead]] = []
-    for animal, classification in _classify_all_active_females(db, today):
+    for animal, classification in classified:
         if classification.kind not in _BREEDING_CANDIDATE_REASONS:
             continue
         last_service_date = None
         service_method_name = None
         returned_from_pregnancy = False
+        since = last_cycle_end_by_dam.get(animal.id)
         if classification.kind == "open":
             assert classification.breeding_event is not None
             last_service_date = classification.breeding_event.service_date
             service_method_name = classification.breeding_event.service_method.name
-            returned_from_pregnancy = _returned_from_pregnancy(
-                db, animal.id, last_service_date, last_cycle_end_by_dam.get(animal.id)
+            returned_from_pregnancy = _returned_from_pregnancy_from_cache(
+                confirmed_dates_by_dam.get(animal.id, []), last_service_date, since
             )
 
         if classification.kind == "open":
@@ -578,7 +631,7 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
         else:
             days_open = None
 
-        attempt_count = _service_attempt_count(db, animal.id, last_cycle_end_by_dam.get(animal.id))
+        attempt_count = _count_attempts_from_cache(service_dates_by_dam.get(animal.id, []), since)
         candidate_age_months = full_months_between(animal.birth_date, today) if animal.birth_date else None
         row = BreedingCandidateRead(
             animal_id=animal.id,
@@ -622,11 +675,28 @@ def list_breeding_candidates(db: Session, today: date | None = None) -> list[Bre
     return [row for _, row in entries]
 
 
-def list_bred_animals(db: Session, today: date | None = None) -> list[BredAnimalRead]:
+def list_bred_animals(
+    db: Session,
+    today: date | None = None,
+    *,
+    _classified: list[tuple[Animal, _Classification]] | None = None,
+    _cycle_end_by_dam: dict[uuid.UUID, date] | None = None,
+    _service_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
+    _confirmed_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
+) -> list[BredAnimalRead]:
     today = today or today_istanbul()
-    last_cycle_end_by_dam = _latest_cycle_end_by_dam(db)
+    last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else _latest_cycle_end_by_dam(db)
+    classified = _classified if _classified is not None else _classify_all_active_females(db, today)
+    service_dates_by_dam = (
+        _service_dates_by_dam if _service_dates_by_dam is not None else _bulk_service_dates_by_dam(db)
+    )
+    confirmed_dates_by_dam = (
+        _confirmed_dates_by_dam
+        if _confirmed_dates_by_dam is not None
+        else _bulk_confirmed_pregnancy_service_dates_by_dam(db)
+    )
     rows: list[BredAnimalRead] = []
-    for animal, classification in _classify_all_active_females(db, today):
+    for animal, classification in classified:
         if classification.kind not in ("pending", "suspicious", "pregnant"):
             continue
         event = classification.breeding_event
@@ -645,6 +715,7 @@ def list_bred_animals(db: Session, today: date | None = None) -> list[BredAnimal
         # servis tarihinden turetilen bir projeksiyon - Gebe disindaki
         # satirlarda "tahmini" niteliktedir.
         expected_calving = event.service_date + timedelta(days=GESTATION_DAYS)
+        since = last_cycle_end_by_dam.get(animal.id)
         rows.append(
             BredAnimalRead(
                 breeding_event_id=event.id,
@@ -658,9 +729,9 @@ def list_bred_animals(db: Session, today: date | None = None) -> list[BredAnimal
                 pregnancy_check_due=check_due,
                 expected_calving_date=expected_calving,
                 days_until_calving=(expected_calving - today).days,
-                service_attempt_count=_service_attempt_count(db, animal.id, last_cycle_end_by_dam.get(animal.id)),
-                returned_from_pregnancy=_returned_from_pregnancy(
-                    db, animal.id, event.service_date, last_cycle_end_by_dam.get(animal.id)
+                service_attempt_count=_count_attempts_from_cache(service_dates_by_dam.get(animal.id, []), since),
+                returned_from_pregnancy=_returned_from_pregnancy_from_cache(
+                    confirmed_dates_by_dam.get(animal.id, []), event.service_date, since
                 ),
                 # En son gebelik kontrolunun notu varsa (Gebe/Supheli
                 # satirlar) o gosterilir - kontrol henuz yapilmamis
@@ -2367,9 +2438,34 @@ def list_herd_status_summary(db: Session, today: date | None = None) -> list[Her
     """
     today = today or today_istanbul()
     inventory = get_herd_inventory(db, today)
-    candidates = list_breeding_candidates(db, today)
-    bred = list_bred_animals(db, today)
+    classified = _classify_all_active_females(db, today)
+    cycle_end_by_dam = _latest_cycle_end_by_dam(db)
+    service_dates_by_dam = _bulk_service_dates_by_dam(db)
+    confirmed_dates_by_dam = _bulk_confirmed_pregnancy_service_dates_by_dam(db)
+    candidates = list_breeding_candidates(
+        db,
+        today,
+        _classified=classified,
+        _cycle_end_by_dam=cycle_end_by_dam,
+        _service_dates_by_dam=service_dates_by_dam,
+        _confirmed_dates_by_dam=confirmed_dates_by_dam,
+    )
+    bred = list_bred_animals(
+        db,
+        today,
+        _classified=classified,
+        _cycle_end_by_dam=cycle_end_by_dam,
+        _service_dates_by_dam=service_dates_by_dam,
+        _confirmed_dates_by_dam=confirmed_dates_by_dam,
+    )
+    return _build_herd_status_summary(inventory, candidates, bred)
 
+
+def _build_herd_status_summary(
+    inventory: HerdInventoryRead,
+    candidates: list[BreedingCandidateRead],
+    bred: list[BredAnimalRead],
+) -> list[HerdStatusSummaryRead]:
     candidate_counts = {"candidate_new": 0, "postpartum_waiting": 0, "candidate_postpartum": 0, "open": 0}
     for c in candidates:
         if c.reason_code in candidate_counts:
@@ -2475,10 +2571,28 @@ def get_daily_overview(db: Session, today: date | None = None, include_kpis: boo
     include_kpis=True istendiginde hesaplanir."""
     today = today or today_istanbul()
     inventory = get_herd_inventory(db, today)
-    herd_status_summary = list_herd_status_summary(db, today)
+    classified = _classify_all_active_females(db, today)
+    cycle_end_by_dam = _latest_cycle_end_by_dam(db)
+    service_dates_by_dam = _bulk_service_dates_by_dam(db)
+    confirmed_dates_by_dam = _bulk_confirmed_pregnancy_service_dates_by_dam(db)
+    breeding_candidates = list_breeding_candidates(
+        db,
+        today,
+        _classified=classified,
+        _cycle_end_by_dam=cycle_end_by_dam,
+        _service_dates_by_dam=service_dates_by_dam,
+        _confirmed_dates_by_dam=confirmed_dates_by_dam,
+    )
+    bred_animals = list_bred_animals(
+        db,
+        today,
+        _classified=classified,
+        _cycle_end_by_dam=cycle_end_by_dam,
+        _service_dates_by_dam=service_dates_by_dam,
+        _confirmed_dates_by_dam=confirmed_dates_by_dam,
+    )
+    herd_status_summary = _build_herd_status_summary(inventory, breeding_candidates, bred_animals)
     pen_occupancy = list_pen_occupancy(db)
-    breeding_candidates = list_breeding_candidates(db, today)
-    bred_animals = list_bred_animals(db, today)
     withdrawal_periods = list_active_withdrawal_periods(db, today)
 
     capacities = [p for p in pen_occupancy if p.capacity]
