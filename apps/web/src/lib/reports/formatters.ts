@@ -80,13 +80,33 @@ export function breedingCandidateNoteClass(row: ApiRecord): string {
   return 'text-slate-700';
 }
 
-export function formatBredAnimalStatus(value: unknown, row: ApiRecord): string {
-  const base = typeof value === 'string' && value ? value : '—';
+/** Tohumlu ve Gebe Hayvanlar raporunda ayrı Durum sütunu yerine durumu
+ * ([Gebe], [Tohumlu], [Şüpheli]) ve uyarıları köşeli parantezlerle Not
+ * sütununun başında birleştirir. */
+export function formatBredAnimalNote(value: unknown, row: ApiRecord): string {
+  const parts: string[] = [];
+  const status = typeof row.check_status === 'string' && row.check_status ? row.check_status : null;
+  if (status) {
+    parts.push(`[${status}]`);
+  }
+  if (row.pregnancy_check_due === true && status === 'Tohumlu') {
+    parts.push('[⚠ Kontrol Zamanı]');
+  }
   const prevLoss =
     typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss
       ? row.previous_pregnancy_loss
       : null;
-  return prevLoss ? `${base} (⚠ ${prevLoss} sonrası)` : base;
+  if (prevLoss) {
+    parts.push(`[⚠ ${prevLoss} sonrası]`);
+  }
+  if (row.returned_from_pregnancy === true) {
+    parts.push('[⚠ Önceden Gebeydi]');
+  }
+  const rawNote = typeof value === 'string' ? value.trim() : '';
+  if (rawNote) {
+    parts.push(rawNote);
+  }
+  return parts.length > 0 ? parts.join(' ') : '—';
 }
 
 export function formatDaysUntilCalving(value: unknown): string {
@@ -97,14 +117,14 @@ export function formatDaysUntilCalving(value: unknown): string {
 }
 
 /** Tohumlu ve Gebe Hayvanlar raporunda dikkat gerektiren satırlarda
- * (kontrol zamanı gelmiş ya da önceden gebeydi çelişkisi var) Durum
- * hücresini kırmızı/kalın, bir önceki gebeliği atık/ölü doğum olanlarda
- * kehribar/yarı-kalın gösterir. */
-export function bredAnimalStatusClass(row: ApiRecord): string {
+ * (kontrol zamanı gelmiş ya da önceden gebeydi çelişkisi var) Not
+ * hücresini kırmızı, bir önceki gebeliği atık/ölü doğum olanlarda
+ * kehribar tonda vurgular. */
+export function bredAnimalNoteClass(row: ApiRecord): string {
   const needsAttention = row.pregnancy_check_due === true || row.returned_from_pregnancy === true;
-  if (needsAttention) return 'font-bold text-red-600';
+  if (needsAttention) return 'font-medium text-red-700';
   if (typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss) {
-    return 'font-semibold text-amber-700';
+    return 'font-medium text-amber-800';
   }
   return 'text-slate-700';
 }

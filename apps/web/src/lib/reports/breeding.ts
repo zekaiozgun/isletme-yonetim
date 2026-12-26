@@ -10,9 +10,9 @@ import {
   formatPlain,
   formatBreedingCandidateNote,
   breedingCandidateNoteClass,
-  formatBredAnimalStatus,
+  formatBredAnimalNote,
   formatSireIdentity,
-  bredAnimalStatusClass,
+  bredAnimalNoteClass,
   formatDaysUntilCalving,
 } from './formatters';
 
@@ -214,28 +214,27 @@ export const breedingReports: ReportConfig[] = [
     slug: 'bred-animals',
     title: 'Tohumlu ve Gebe Hayvanlar',
     description:
-      'Tohumlaması yapılmış, aktif üreme döngüsündeki hayvanlar - kontrol bekleyenler, şüpheli sonuçlar ve gebeliği onaylanmış olanlar tek listede (Durum sütunuyla ayırt edilir). Tahmini Doğum, kontrol sonucu onaylanmış olsun olmasın tohumlama tarihinden hesaplanır. Gebelik kontrolü gerekenler üstte listelenir. Deneme Sayısı, son doğum/atıktan bu yana (bu tohumlama dahil) kaçıncı deneme olduğunu gösterir; bir önceki gebeliği atık veya ölü doğum olanlar Durum sütununda ⚠ sembolüyle işaretlenir.',
+      'Tohumlaması yapılmış, aktif üreme döngüsündeki hayvanlar tek listede; gebelik kontrolü gerekenler üstte listelenir. Tahmini Doğum, kontrol sonucu onaylanmış olsun olmasın tohumlama tarihinden hesaplanır. Durum ([Gebe], [Tohumlu], [Şüpheli]) ve varsa kontrol/atık uyarıları Not sütununun başında köşeli parantez içinde gösterilir.',
     endpoint: '/reports/bred-animals',
     group: 'Üreme',
     groupSummaryKey: 'check_status',
     helpNote:
-      'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde) bu listeden ANINDA çıkar - ayrıca bir işlem yapmanıza gerek yoktur. "Tahmini Doğum" tarihi, henüz gebelik kontrolü yapılmamış ya da "Şüpheli" çıkmış satırlarda da gösterilir - bu satırlarda kontrol sonucu HENÜZ ONAYLANMAMIŞTIR, tarih sadece tohumlama tarihine dayalı bir projeksiyondur. Durum sütunu kırmızı/kalın görünüyorsa dikkat gerekir: kontrol zamanı gelmiş (Tohumlu, süre dolmuş, ya da Şüpheli) ya da bu tohumlamadan önce aynı döngüde onaylı bir gebelik vardı ama artık geçerli değil (sebebi düşük mü, yanlış giriş mi, not alanına elle kaydedilmelidir).',
+      'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde) bu listeden ANINDA çıkar - ayrıca bir işlem yapmanıza gerek yoktur. "Tah. Doğ." tarihi, henüz gebelik kontrolü yapılmamış ya da [Şüpheli] çıkmış satırlarda da gösterilir - bu satırlarda kontrol sonucu HENÜZ ONAYLANMAMIŞTIR, tarih sadece tohumlama tarihine dayalı bir projeksiyondur. Not alanı kırmızı görünüyorsa dikkat gerekir: kontrol zamanı gelmiş (Tohumlu, süre dolmuş, ya da Şüpheli) ya da bu tohumlamadan önce aynı döngüde onaylı bir gebelik vardı ama artık geçerli değil.',
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
-      {
-        key: 'check_status',
-        label: 'Durum',
-        format: formatBredAnimalStatus,
-        width: 'narrow',
-        cellClassName: bredAnimalStatusClass,
-      },
       { key: 'service_attempt_count', label: 'DS', width: 'narrow' },
       { key: 'days_since_service', label: 'G.Süre', format: formatDays, width: 'narrow' },
-      { key: 'days_until_calving', label: 'D.K.Gün', format: formatDaysUntilCalving, width: 'narrow' },
-      { key: 'service_date', label: 'Tohum Tar.', format: formatDate, width: 'narrow' },
-      { key: 'sire_label', label: 'Baba Adayı', format: formatPlain, width: 'wide' },
-      { key: 'expected_calving_date', label: 'Tah.Tarih', format: formatDate, width: 'narrow' },
-      { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
+      { key: 'days_until_calving', label: 'Kalan', format: formatDaysUntilCalving, width: 'narrow' },
+      { key: 'service_date', label: 'Tohum T.', format: formatDate, width: 'narrow' },
+      { key: 'expected_calving_date', label: 'Tah. Doğ.', format: formatDate, width: 'narrow' },
+      { key: 'sire_label', label: 'Baba', format: formatPlain, width: 'narrow' },
+      {
+        key: 'note',
+        label: 'Not',
+        format: formatBredAnimalNote,
+        cellClassName: bredAnimalNoteClass,
+        width: 'wide',
+      },
     ],
     rowHighlight: (row) =>
       Boolean(row.pregnancy_check_due) ||
