@@ -20,19 +20,24 @@ function formatCell(row: ApiRecord, column: ReportConfig['columns'][number]): st
 // otomatik olarak "wide" (serbest metin, orn. Not) sutununa gider,
 // hicbir JS/olcum gerekmeden. Wide sutun artik kesilmiyor, tasarsa
 // birden fazla satira SARILIYOR (tam metin her zaman gorunur).
-function widthClass(width: ReportConfig['columns'][number]['width']): string {
-  if (width === 'narrow') return 'whitespace-nowrap px-1.5 py-1.5 w-[1%]';
-  if (width === 'wide') return 'whitespace-normal break-words px-2 py-1.5 w-full';
-  return 'whitespace-nowrap px-1.5 py-1.5 w-[1%]';
+function columnMinWidth(column: ReportConfig['columns'][number]): string {
+  if (column.key === 'tag_number' || column.key === 'mother_tag_number') {
+    return ' min-w-[13ch]';
+  }
+  if (column.key.endsWith('_date') || column.key === 'date') {
+    return ' min-w-[11ch]';
+  }
+  return '';
 }
 
-// Başlıklar - veri hücrelerinin aksine - tek satıra sığmıyorsa iki satıra
-// SARILIR (nowrap yok) - böylece uzun bir etiket (örn. "Tohumlama Tarihi")
-// altındaki kısa değerleri (örn. "29/04/2026") gereksiz yere
-// genişletmez, sütun asıl içeriğe göre dar kalabilir.
-function headerClass(width: ReportConfig['columns'][number]['width']): string {
-  if (width === 'wide') return 'px-2 py-1.5 leading-tight w-full';
-  return 'px-1.5 py-1.5 leading-tight w-[1%]';
+function widthClass(column: ReportConfig['columns'][number]): string {
+  if (column.width === 'wide') return 'whitespace-normal break-words px-2 py-1.5';
+  return `whitespace-nowrap px-1.5 py-1.5 w-[1%]${columnMinWidth(column)}`;
+}
+
+function headerClass(column: ReportConfig['columns'][number]): string {
+  if (column.width === 'wide') return 'px-2 py-1.5 leading-tight';
+  return `px-1.5 py-1.5 leading-tight whitespace-nowrap w-[1%]${columnMinWidth(column)}`;
 }
 
 // report.groupSummaryKey belirtilen sutunun degerine gore kayit sayisini
@@ -261,7 +266,7 @@ export function ReportTable({
                     {report.columns.map((column) => (
                       <th
                         key={column.key}
-                        className={`text-left font-medium text-slate-600 ${headerClass(column.width)}`}
+                        className={`text-left font-medium text-slate-600 ${headerClass(column)}`}
                       >
                         {column.label}
                       </th>
@@ -289,7 +294,7 @@ export function ReportTable({
                           const cellExtra = column.cellClassName?.(row);
                           const textClass = cellExtra ?? (highlighted ? 'font-medium text-amber-900' : 'text-slate-700');
                           return (
-                            <td key={column.key} className={`${widthClass(column.width)} ${textClass}`}>
+                            <td key={column.key} className={`${widthClass(column)} ${textClass}`}>
                               {cellValues[columnIndex]}
                             </td>
                           );
