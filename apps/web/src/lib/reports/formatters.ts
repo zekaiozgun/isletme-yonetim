@@ -36,25 +36,46 @@ export function formatKg(value: unknown): string {
   return `${formatNumberTR(value)} kg`;
 }
 
-export function formatReturnedFromPregnancy(value: unknown, row?: ApiRecord): string {
+const BREEDING_REASON_BADGES: Record<string, string> = {
+  candidate_new: 'İlk Toh.',
+  candidate_postpartum: 'Doğum Sonrası',
+  open: 'Boş',
+  postpartum_waiting: 'Post Partum',
+};
+
+/** Tohumlanacak Hayvanlar raporunda ayrı Sebep ve Uyarı sütunları yerine
+ * bağlamı köşeli parantezlerle Not sütununun başında birleştirir:
+ * örn. "[Boş] [⚠ Atık sonrası] 2. kızgınlıkta ST yapılacak". */
+export function formatBreedingCandidateNote(value: unknown, row: ApiRecord): string {
   const parts: string[] = [];
+  const reasonCode = typeof row.reason_code === 'string' ? row.reason_code : '';
+  const reasonBadge =
+    BREEDING_REASON_BADGES[reasonCode] ??
+    (typeof row.reason === 'string' && row.reason ? row.reason : null);
+  if (reasonBadge) {
+    parts.push(`[${reasonBadge}]`);
+  }
   const prevLoss =
-    typeof row?.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss
+    typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss
       ? row.previous_pregnancy_loss
       : null;
   if (prevLoss) {
-    parts.push(`⚠ ${prevLoss} sonrası`);
+    parts.push(`[⚠ ${prevLoss} sonrası]`);
   }
-  if (value === true) {
-    parts.push('⚠ Önceden Gebeydi');
+  if (row.returned_from_pregnancy === true) {
+    parts.push('[⚠ Önceden Gebeydi]');
   }
-  return parts.length > 0 ? parts.join(' · ') : '—';
+  const rawNote = typeof value === 'string' ? value.trim() : '';
+  if (rawNote) {
+    parts.push(rawNote);
+  }
+  return parts.length > 0 ? parts.join(' ') : '—';
 }
 
-export function breedingWarningClass(row: ApiRecord): string {
-  if (row.returned_from_pregnancy === true) return 'font-bold text-red-600';
+export function breedingCandidateNoteClass(row: ApiRecord): string {
+  if (row.returned_from_pregnancy === true) return 'font-medium text-red-700';
   if (typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss) {
-    return 'font-semibold text-amber-700';
+    return 'font-medium text-amber-800';
   }
   return 'text-slate-700';
 }
