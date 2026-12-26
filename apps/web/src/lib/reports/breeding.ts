@@ -184,12 +184,12 @@ export const breedingReports: ReportConfig[] = [
     slug: 'breeding-candidates',
     title: 'Tohumlanacak Hayvanlar',
     description:
-      '12 ay yaşına ulaşan düveler, doğum veya atık yapmış inekler ve gebelik kontrolünde "Boş" çıkan hayvanlar tek listede; her grup kendi içinde en uzun süredir bekleyen üstte olacak şekilde sıralanır. Bekleme Süresi, bir önceki gebeliğin sonlanma tarihinden (son doğum veya atık/ölü doğum; hiç doğum/atık yapmamış düvelerde son tohumlama ya da 12 aylık yaş tarihinden) bu yana geçen gündür. Sebep ([İlk Toh.], [Doğum Sonrası], [Boş], [Post Partum]) ve varsa atık/ölü doğum uyarıları Not sütununun başında köşeli parantez içinde gösterilir.',
+      '12 ay yaşına ulaşan düveler, doğum veya atık yapmış inekler ve gebelik kontrolünde "Boş" çıkan hayvanlar tek listede; her grup kendi içinde en uzun süredir bekleyen üstte olacak şekilde sıralanır. Bekleme Süresi, bir önceki gebeliğin sonlanma tarihinden (son doğum veya atık/ölü doğum; hiç doğum/atık yapmamış düvelerde son tohumlama ya da 12 aylık yaş tarihinden) bu yana geçen gündür. Sebep ([İlk Toh.], [Tohumlanacak], [Boş], [Beklemede]) ve varsa atık/ölü doğum uyarıları Not sütununun başında köşeli parantez içinde gösterilir.',
     endpoint: '/reports/breeding-candidates',
     group: 'Üreme',
     groupSummaryKey: 'reason',
     helpNote:
-      'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde), o hayvan ANINDA "Gebe" statüsünden çıkar - bunun için ayrıca bir işlem yapmanıza gerek yoktur. Doğum veya atık sonrası ilk 45 gün boyunca (toparlanma süresi) hayvan [Post Partum] etiketiyle görünür - bu sadece bilgilendirme amaçlıdır, henüz bir aksiyon gerektirmez. 45 gün dolduğunda otomatik olarak [Doğum Sonrası] etiketine geçer. Dashboard\'daki "Tohumlanacak Hayvan" sayacı sadece gerçekten aksiyon gerektirenleri (Post Partum hariç) sayar.',
+      'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde), o hayvan ANINDA "Gebe" statüsünden çıkar - bunun için ayrıca bir işlem yapmanıza gerek yoktur. Doğum veya atık sonrası ilk 45 gün boyunca (toparlanma süresi) hayvan [Beklemede] etiketiyle görünür - bu sadece bilgilendirme amaçlıdır, henüz bir aksiyon gerektirmez. 45 gün dolduğunda otomatik olarak [Tohumlanacak] etiketine geçer. Dashboard\'daki "Tohumlanacak Hayvan" sayacı sadece gerçekten aksiyon gerektirenleri (ilk 45 gündeki bekleyenler hariç) sayar.',
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
       { key: 'days_open', label: 'Bekle', format: formatDays, width: 'narrow' },

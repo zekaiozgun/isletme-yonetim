@@ -38,9 +38,9 @@ export function formatKg(value: unknown): string {
 
 const BREEDING_REASON_BADGES: Record<string, string> = {
   candidate_new: 'İlk Toh.',
-  candidate_postpartum: 'Doğum Sonrası',
+  candidate_postpartum: 'Tohumlanacak',
   open: 'Boş',
-  postpartum_waiting: 'Post Partum',
+  postpartum_waiting: 'Beklemede',
 };
 
 /** Tohumlanacak Hayvanlar raporunda ayrı Sebep ve Uyarı sütunları yerine
