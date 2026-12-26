@@ -12,7 +12,7 @@ export { formatDate, formatAgeMixed, formatExitAgeMixed };
 
 export function formatDays(value: unknown): string {
   if (value === null || value === undefined) return '—';
-  return `${String(value)} gün`;
+  return `${String(value)} g`;
 }
 
 export function formatGenderShort(value: unknown): string {
@@ -93,7 +93,7 @@ export function formatDaysUntilCalving(value: unknown): string {
   if (typeof value !== 'number') return '—';
   if (value < 0) return 'Gecikti';
   if (value === 0) return 'Bugün';
-  return `${value} gün`;
+  return `${value} g`;
 }
 
 /** Tohumlu ve Gebe Hayvanlar raporunda dikkat gerektiren satırlarda

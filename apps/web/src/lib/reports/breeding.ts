@@ -192,9 +192,9 @@ export const breedingReports: ReportConfig[] = [
       'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde), o hayvan ANINDA "Gebe" statüsünden çıkar - bunun için ayrıca bir işlem yapmanıza gerek yoktur. Doğum veya atık sonrası ilk 45 gün boyunca (toparlanma süresi) hayvan [Post Partum] etiketiyle görünür - bu sadece bilgilendirme amaçlıdır, henüz bir aksiyon gerektirmez. 45 gün dolduğunda otomatik olarak [Doğum Sonrası] etiketine geçer. Dashboard\'daki "Tohumlanacak Hayvan" sayacı sadece gerçekten aksiyon gerektirenleri (Post Partum hariç) sayar.',
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
-      { key: 'days_open', label: 'Bekle S', format: formatDays, width: 'narrow' },
-      { key: 'last_calving_date', label: 'Son Doğ T', format: formatDate, width: 'narrow' },
-      { key: 'last_service_date', label: 'Son Toh T', format: formatDate, width: 'narrow' },
+      { key: 'days_open', label: 'Bekle', format: formatDays, width: 'narrow' },
+      { key: 'last_calving_date', label: 'Son Doğ.', format: formatDate, width: 'narrow' },
+      { key: 'last_service_date', label: 'Son Toh.', format: formatDate, width: 'narrow' },
       { key: 'service_attempt_count', label: 'DS', width: 'narrow' },
       { key: 'age_months', label: 'Yaş', format: formatAgeMixed, width: 'narrow' },
       {

@@ -21,9 +21,9 @@ function formatCell(row: ApiRecord, column: ReportConfig['columns'][number]): st
 // hicbir JS/olcum gerekmeden. Wide sutun artik kesilmiyor, tasarsa
 // birden fazla satira SARILIYOR (tam metin her zaman gorunur).
 function widthClass(width: ReportConfig['columns'][number]['width']): string {
-  if (width === 'narrow') return 'whitespace-nowrap px-[0.5ch] py-1.5 w-[1%]';
-  if (width === 'wide') return 'whitespace-normal break-words px-[0.5ch] py-1.5';
-  return 'whitespace-nowrap px-[0.5ch] py-1.5 w-[1%]';
+  if (width === 'narrow') return 'whitespace-nowrap px-1.5 py-1.5 w-[1%]';
+  if (width === 'wide') return 'whitespace-normal break-words px-2 py-1.5 w-full';
+  return 'whitespace-nowrap px-1.5 py-1.5 w-[1%]';
 }
 
 // Başlıklar - veri hücrelerinin aksine - tek satıra sığmıyorsa iki satıra
@@ -31,8 +31,8 @@ function widthClass(width: ReportConfig['columns'][number]['width']): string {
 // altındaki kısa değerleri (örn. "29/04/2026") gereksiz yere
 // genişletmez, sütun asıl içeriğe göre dar kalabilir.
 function headerClass(width: ReportConfig['columns'][number]['width']): string {
-  const widthHint = width === 'wide' ? '' : ' w-[1%]';
-  return `px-[0.5ch] py-1.5 leading-tight${widthHint}`;
+  if (width === 'wide') return 'px-2 py-1.5 leading-tight w-full';
+  return 'px-1.5 py-1.5 leading-tight w-[1%]';
 }
 
 // report.groupSummaryKey belirtilen sutunun degerine gore kayit sayisini
@@ -257,7 +257,7 @@ export function ReportTable({
               >
                 <thead className="bg-slate-50 print:bg-transparent">
                   <tr className="divide-x divide-slate-200">
-                    <th className="w-[1%] px-[0.5ch] py-1.5 text-left font-medium leading-tight text-slate-600">#</th>
+                    <th className="w-[1%] whitespace-nowrap px-1 py-1.5 text-left font-medium leading-tight text-slate-600">#</th>
                     {report.columns.map((column) => (
                       <th
                         key={column.key}
@@ -281,7 +281,7 @@ export function ReportTable({
                         className={`divide-x divide-slate-100 ${rowBg ?? ''}`}
                       >
                         <td
-                          className={`w-[1%] whitespace-nowrap px-[0.5ch] py-1.5 ${highlighted ? 'font-medium text-amber-900' : 'text-slate-500'}`}
+                          className={`w-[1%] whitespace-nowrap px-1 py-1.5 ${highlighted ? 'font-medium text-amber-900' : 'text-slate-500'}`}
                         >
                           {index + 1}
                         </td>

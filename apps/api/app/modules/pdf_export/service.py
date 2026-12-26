@@ -56,9 +56,10 @@ tbody td { border-bottom: 1px solid #f1f5f9; padding: 4px 6px; vertical-align: t
   word-wrap: break-word; overflow-wrap: break-word; }
 tbody tr.even { background: #f8fafc; }
 tbody tr.highlight td { background: #fffbeb; color: #78350f; font-weight: 600; }
-td.narrow { white-space: nowrap; padding-left: 3px; padding-right: 3px; }
-th.narrow { padding-left: 3px; padding-right: 3px; }
-td.wide, th.wide, td.wrap { white-space: normal; word-wrap: break-word; overflow-wrap: break-word; }
+td.narrow { white-space: nowrap; width: 1%; padding-left: 3px; padding-right: 3px; }
+th.narrow { width: 1%; padding-left: 3px; padding-right: 3px; }
+td.wide, th.wide { width: 100%; white-space: normal; word-wrap: break-word; overflow-wrap: break-word; }
+td.wrap { white-space: normal; word-wrap: break-word; overflow-wrap: break-word; }
 div.summary-boxes { display: flex; gap: 12px; margin: 8px 0 12px 0; }
 div.summary-box { flex: 1; border: 1px solid #cbd5e1; background: #f1f5f9; border-radius: 4px;
   padding: 8px 12px; }
