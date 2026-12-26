@@ -9,6 +9,8 @@ import {
   formatPercent,
   formatPlain,
   formatReturnedFromPregnancy,
+  breedingWarningClass,
+  formatBredAnimalStatus,
   formatSireIdentity,
   bredAnimalStatusClass,
   formatDaysUntilCalving,
@@ -182,7 +184,7 @@ export const breedingReports: ReportConfig[] = [
     slug: 'breeding-candidates',
     title: 'Tohumlanacak Hayvanlar',
     description:
-      '12 ay yaşına ulaşan düveler, doğum yapmış inekler (doğum sonrası bekleme süresini tamamlayıp tamamlamadığına göre "Post Partum" veya "Tohumlanacak" olarak ayrılır) ve gebelik kontrolünde "Boş" çıkan (tekrar kızgınlık) hayvanlar - hepsi tek listede, Sebep sütunuyla ayırt edilir. Her grup kendi içinde en uzun süredir bekleyen üstte olacak şekilde sıralanır. Bekleme Süresi, sebebe göre farklı bir başlangıçtan sayılır: "Boş Çıkan"da son başarısız kontrolden, "Tohumlanacak (Doğum Sonrası)"/"Post Partum"da son doğumdan, "İlk Tohumlama"da 12 aylık yaşa girdiği tarihten bu yana. Deneme Sayısı, son doğumundan bu yana kaç kez tohumlandığını gösterir - yüksek sayı fertilite sorununa işaret edebilir.',
+      '12 ay yaşına ulaşan düveler, doğum veya atık yapmış inekler (bekleme süresini tamamlayıp tamamlamadığına göre "Post Partum" veya "Tohumlanacak" olarak ayrılır) ve gebelik kontrolünde "Boş" çıkan (tekrar kızgınlık) hayvanlar - hepsi tek listede, Sebep sütunuyla ayırt edilir. Her grup kendi içinde en uzun süredir bekleyen üstte olacak şekilde sıralanır. Bekleme Süresi, bir önceki gebeliğin sonlanma tarihinden (son doğum veya atık/ölü doğum; hiç doğum/atık yapmamış düvelerde son tohumlama ya da 12 aylık yaş tarihinden) bu yana geçen gündür. Bir önceki gebeliği atık veya ölü doğumla sonlanan hayvanlar Uyarı sütununda ⚠ sembolüyle vurgulanır.',
     endpoint: '/reports/breeding-candidates',
     group: 'Üreme',
     helpNote:
@@ -196,16 +198,25 @@ export const breedingReports: ReportConfig[] = [
       { key: 'age_months', label: 'Yaş', format: formatAgeMixed, width: 'narrow' },
       { key: 'reason', label: 'Sebep', width: 'narrow' },
       { key: 'service_method_name', label: 'Yöntem (Boş Çıkanlar)', format: formatPlain, width: 'narrow' },
-      { key: 'returned_from_pregnancy', label: 'Uyarı', format: formatReturnedFromPregnancy, width: 'narrow' },
+      {
+        key: 'returned_from_pregnancy',
+        label: 'Uyarı',
+        format: formatReturnedFromPregnancy,
+        cellClassName: breedingWarningClass,
+        width: 'narrow',
+      },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
-    rowHighlight: (row) => row.reason_code === 'open' || row.returned_from_pregnancy === true,
+    rowHighlight: (row) =>
+      row.reason_code === 'open' ||
+      row.returned_from_pregnancy === true ||
+      Boolean(row.previous_pregnancy_loss),
   },
   {
     slug: 'bred-animals',
     title: 'Tohumlu ve Gebe Hayvanlar',
     description:
-      'Tohumlaması yapılmış, aktif üreme döngüsündeki hayvanlar - kontrol bekleyenler, şüpheli sonuçlar ve gebeliği onaylanmış olanlar tek listede (Durum sütunuyla ayırt edilir). Tahmini Doğum, kontrol sonucu onaylanmış olsun olmasın tohumlama tarihinden hesaplanır. Gebelik kontrolü gerekenler üstte listelenir. Deneme Sayısı, son doğumundan bu yana (bu tohumlama dahil) kaçıncı deneme olduğunu gösterir.',
+      'Tohumlaması yapılmış, aktif üreme döngüsündeki hayvanlar - kontrol bekleyenler, şüpheli sonuçlar ve gebeliği onaylanmış olanlar tek listede (Durum sütunuyla ayırt edilir). Tahmini Doğum, kontrol sonucu onaylanmış olsun olmasın tohumlama tarihinden hesaplanır. Gebelik kontrolü gerekenler üstte listelenir. Deneme Sayısı, son doğum/atıktan bu yana (bu tohumlama dahil) kaçıncı deneme olduğunu gösterir; bir önceki gebeliği atık veya ölü doğum olanlar Durum sütununda ⚠ sembolüyle işaretlenir.',
     endpoint: '/reports/bred-animals',
     group: 'Üreme',
     groupSummaryKey: 'check_status',
@@ -213,7 +224,13 @@ export const breedingReports: ReportConfig[] = [
       'Bir hayvan doğurduğunda (buzağısı sisteme anne bilgisiyle kaydedildiğinde) bu listeden ANINDA çıkar - ayrıca bir işlem yapmanıza gerek yoktur. "Tahmini Doğum" tarihi, henüz gebelik kontrolü yapılmamış ya da "Şüpheli" çıkmış satırlarda da gösterilir - bu satırlarda kontrol sonucu HENÜZ ONAYLANMAMIŞTIR, tarih sadece tohumlama tarihine dayalı bir projeksiyondur. Durum sütunu kırmızı/kalın görünüyorsa dikkat gerekir: kontrol zamanı gelmiş (Tohumlu, süre dolmuş, ya da Şüpheli) ya da bu tohumlamadan önce aynı döngüde onaylı bir gebelik vardı ama artık geçerli değil (sebebi düşük mü, yanlış giriş mi, not alanına elle kaydedilmelidir).',
     columns: [
       { key: 'tag_number', label: 'Küpe No', width: 'narrow' },
-      { key: 'check_status', label: 'Durum', width: 'narrow', cellClassName: bredAnimalStatusClass },
+      {
+        key: 'check_status',
+        label: 'Durum',
+        format: formatBredAnimalStatus,
+        width: 'narrow',
+        cellClassName: bredAnimalStatusClass,
+      },
       { key: 'service_attempt_count', label: 'DS', width: 'narrow' },
       { key: 'days_since_service', label: 'G.Süre', format: formatDays, width: 'narrow' },
       { key: 'days_until_calving', label: 'D.K.Gün', format: formatDaysUntilCalving, width: 'narrow' },
@@ -222,6 +239,9 @@ export const breedingReports: ReportConfig[] = [
       { key: 'expected_calving_date', label: 'Tah.Tarih', format: formatDate, width: 'narrow' },
       { key: 'note', label: 'Not', format: formatPlain, width: 'wide' },
     ],
-    rowHighlight: (row) => Boolean(row.pregnancy_check_due) || row.returned_from_pregnancy === true,
+    rowHighlight: (row) =>
+      Boolean(row.pregnancy_check_due) ||
+      row.returned_from_pregnancy === true ||
+      Boolean(row.previous_pregnancy_loss),
   },
 ];

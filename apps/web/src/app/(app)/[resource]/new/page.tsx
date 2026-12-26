@@ -33,6 +33,9 @@ export default async function NewResourcePage({
   if (prefillAnimalId) initialValues.animal_id = prefillAnimalId;
   if (prefillDamId) initialValues.dam_id = prefillDamId;
   if (prefillMotherId) initialValues.mother_id = prefillMotherId;
+  if (slug === 'pregnancy-checks') {
+    initialValues.check_date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Istanbul' }).format(new Date());
+  }
   const hasInitialValues = Object.keys(initialValues).length > 0;
 
   const { options, clientFields } = await loadFormOptions(resource);

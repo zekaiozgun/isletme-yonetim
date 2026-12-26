@@ -71,11 +71,11 @@ class BreedingCandidateRead(BaseModel):
     last_calving_date: date | None = None
     # Yalnizca reason="Tekrar Kızgınlık / Boş" satirlarinda dolu.
     last_service_date: date | None = None
-    # "Bekleme Süresi" - HER reason'da dolar, baslangic noktasi reason'a
-    # gore degisir: "Boş Çıkan"da last_service_date'ten, "Tohumlanacak
-    # (Doğum Sonrası)"/"Post Partum"da last_calving_date'ten, "İlk
-    # Tohumlama"da tohumlanabilir yasa (12 ay) girdigi tarihten bu yana
-    # gecen gun (bkz. reports/service.py list_breeding_candidates).
+    # "Bekleme Süresi" - HER reason'da dolar: "Boş Çıkan" ve "Tohumlanacak
+    # (Doğum Sonrası)"/"Post Partum"da bir onceki gebeligin sonlanma
+    # tarihinden (son dogum veya atik/olu dogum; hic yoksa son tohumlama
+    # tarihinden), "İlk Tohumlama"da tohumlanabilir yasa (12 ay) girdigi
+    # tarihten bu yana gecen gun (bkz. reports/service.py list_breeding_candidates).
     days_open: int | None = None
     # Yalnizca reason="Tekrar Kızgınlık / Boş" satirlarinda dolu.
     service_method_name: str | None = None
@@ -90,6 +90,9 @@ class BreedingCandidateRead(BaseModel):
     # _returned_from_pregnancy). Sistem SEBEBI (dusuk mu, yanlis giris mi)
     # TAHMIN ETMEZ, sadece celiskiyi gorunur kilar.
     returned_from_pregnancy: bool = False
+    # Bir onceki gebelik canli dogum yerine Atik veya Olu Dogum ile sonlandiysa
+    # ("Atık" | "Ölü Doğum") raporlarda gorsel ayrim icin dolar; aksi halde None.
+    previous_pregnancy_loss: str | None = None
     # En son gebelik kontrolune girilen not (PregnancyCheck.note) - orn.
     # returned_from_pregnancy'nin sebebini kullanicinin elle acikladigi yer.
     note: str | None = None
@@ -395,6 +398,9 @@ class BredAnimalRead(BaseModel):
     # tohumlamada "Gebe" onayi vardi (bkz. BreedingCandidateRead'deki
     # ayni alanin aciklamasi / _returned_from_pregnancy).
     returned_from_pregnancy: bool = False
+    # Bir onceki gebelik canli dogum yerine Atik veya Olu Dogum ile sonlandiysa
+    # ("Atık" | "Ölü Doğum") raporlarda gorsel ayrim icin dolar; aksi halde None.
+    previous_pregnancy_loss: str | None = None
     note: str | None = None
 
 

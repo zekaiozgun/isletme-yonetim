@@ -384,32 +384,53 @@ def _latest_calving_by_dam(db: Session) -> dict[uuid.UUID, date]:
     return {mother_id: birth_date for mother_id, birth_date in db.execute(stmt).all()}
 
 
-def _latest_abortion_by_dam(db: Session) -> dict[uuid.UUID, date]:
-    """Her anne icin en son Atik (ATIK) veya Olu Dogum (OLU_DOGUM) gebelik kontrol tarihini dondurur."""
+def _latest_loss_by_dam(db: Session) -> dict[uuid.UUID, tuple[date, str]]:
+    """Her anne icin en son Atik (ATIK) veya Olu Dogum (OLU_DOGUM) gebelik
+    kontrol tarihini ve tur etiketini ('Atık' | 'Ölü Doğum') dondurur."""
     dam_col = func.coalesce(PregnancyCheck.dam_id, BreedingEvent.dam_id)
     stmt = (
-        select(dam_col, func.max(PregnancyCheck.check_date))
+        select(dam_col, PregnancyCheck.check_date, PregnancyResult.code)
         .select_from(PregnancyCheck)
         .outerjoin(BreedingEvent, PregnancyCheck.breeding_event_id == BreedingEvent.id)
         .join(PregnancyResult, PregnancyCheck.result_id == PregnancyResult.id)
         .where(PregnancyResult.code.in_(PREGNANCY_LOSS_RESULT_CODES), dam_col.isnot(None))
-        .group_by(dam_col)
+        .order_by(PregnancyCheck.check_date.desc(), PregnancyCheck.id.desc())
     )
-    return {dam_id: check_date for dam_id, check_date in db.execute(stmt).all() if dam_id is not None}
+    latest: dict[uuid.UUID, tuple[date, str]] = {}
+    for dam_id, check_date, code in db.execute(stmt).all():
+        if dam_id is None or dam_id in latest:
+            continue
+        label = "Ölü Doğum" if code == STILLBIRTH_RESULT_CODE else "Atık"
+        latest[dam_id] = (check_date, label)
+    return latest
+
+
+def _latest_abortion_by_dam(db: Session) -> dict[uuid.UUID, date]:
+    """Her anne icin en son Atik (ATIK) veya Olu Dogum (OLU_DOGUM) gebelik kontrol tarihini dondurur."""
+    return {dam_id: check_date for dam_id, (check_date, _) in _latest_loss_by_dam(db).items()}
+
+
+def _latest_cycle_info_by_dam(db: Session) -> tuple[dict[uuid.UUID, date], dict[uuid.UUID, str]]:
+    """Her anne için (1) mevcut üreme döngüsünü kapatan en son olay tarihini
+    (son normal doğum veya son Atık / Ölü Doğum) ve (2) son döngü kapanışı
+    canlı doğum yerine kayıpsa bunun etiketini ('Atık' | 'Ölü Doğum') döndürür."""
+    calvings = _latest_calving_by_dam(db)
+    losses = _latest_loss_by_dam(db)
+    cycle_end: dict[uuid.UUID, date] = dict(calvings)
+    previous_loss: dict[uuid.UUID, str] = {}
+    for dam_id, (loss_date, loss_label) in losses.items():
+        prev = cycle_end.get(dam_id)
+        if prev is None or loss_date >= prev:
+            cycle_end[dam_id] = loss_date
+            previous_loss[dam_id] = loss_label
+    return cycle_end, previous_loss
 
 
 def _latest_cycle_end_by_dam(db: Session) -> dict[uuid.UUID, date]:
     """Her anne için mevcut üreme döngüsünü kapatan en son olay tarihini döndürür:
     son normal doğum veya son Atık / Ölü Doğum (ATIK) gebelik kontrolünden en yenisi.
     Gebelik başına tohumlama sayacı bu tarihten sonrasını yeni döngü olarak sayar."""
-    calvings = _latest_calving_by_dam(db)
-    abortions = _latest_abortion_by_dam(db)
-    cycle_end: dict[uuid.UUID, date] = dict(calvings)
-    for dam_id, abort_date in abortions.items():
-        prev = cycle_end.get(dam_id)
-        if prev is None or abort_date > prev:
-            cycle_end[dam_id] = abort_date
-    return cycle_end
+    return _latest_cycle_info_by_dam(db)[0]
 
 
 def _service_attempt_count(db: Session, dam_id: uuid.UUID, since: date | None) -> int:
@@ -570,6 +591,7 @@ def list_breeding_candidates(
     *,
     _classified: list[tuple[Animal, _Classification]] | None = None,
     _cycle_end_by_dam: dict[uuid.UUID, date] | None = None,
+    _previous_loss_by_dam: dict[uuid.UUID, str] | None = None,
     _service_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
     _confirmed_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
 ) -> list[BreedingCandidateRead]:
@@ -585,16 +607,19 @@ def list_breeding_candidates(
     reason="Post Partum" ile (henüz aksiyon gerektirmez, bilgi amaçlıdır),
     tamamlamış olanlar reason="Tohumlanacak" ile görünür (bkz. _classify_female).
 
-    days_open ("Bekleme Süresi"), HER reason'da doldurulur - baslangic
-    noktasi reason'a gore degisir: "Boş Çıkan"da son basarisiz kontrolden
-    (last_service_date), "Tohumlanacak (Doğum Sonrası)"/"Post Partum"da son
-    dogumdan (last_calving_date), "İlk Tohumlama"da tohumlanabilir yasa
-    (BREEDING_AGE_MONTHS) girdigi tarihten bu yana gecen gun. Post Partum
-    satirlari henuz aksiyon gerektirmese de sayi gizlenmez - raporu okuyan
-    kullanici zaten "Post Partum" etiketinden bunun bilgi amacli oldugunu
-    anlar."""
+    days_open ("Bekleme Süresi"), HER reason'da doldurulur: "Boş Çıkan" ve
+    "Tohumlanacak (Doğum Sonrası)"/"Post Partum"da bir önceki gebeliğin
+    sonlanma tarihinden (son doğum veya atık/ölü doğum; hiç yoksa son
+    tohumlama tarihinden), "İlk Tohumlama"da tohumlanabilir yaşa
+    (BREEDING_AGE_MONTHS) girdiği tarihten bu yana geçen gün."""
     today = today or today_istanbul()
-    last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else _latest_cycle_end_by_dam(db)
+    if _cycle_end_by_dam is None or _previous_loss_by_dam is None:
+        fetched_cycle_end, fetched_prev_loss = _latest_cycle_info_by_dam(db)
+        last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else fetched_cycle_end
+        previous_loss_by_dam = _previous_loss_by_dam if _previous_loss_by_dam is not None else fetched_prev_loss
+    else:
+        last_cycle_end_by_dam = _cycle_end_by_dam
+        previous_loss_by_dam = _previous_loss_by_dam
     classified = _classified if _classified is not None else _classify_all_active_females(db, today)
     service_dates_by_dam = (
         _service_dates_by_dam if _service_dates_by_dam is not None else _bulk_service_dates_by_dam(db)
@@ -620,9 +645,14 @@ def list_breeding_candidates(
                 confirmed_dates_by_dam.get(animal.id, []), last_service_date, since
             )
 
+        anchor_calving_date = classification.last_calving_date
         if classification.kind == "open":
             assert last_service_date is not None
-            days_open = (today - last_service_date).days
+            if since is not None:
+                anchor_calving_date = since
+                days_open = (today - since).days
+            else:
+                days_open = (today - last_service_date).days
         elif classification.kind in ("candidate_postpartum", "postpartum_waiting"):
             assert classification.last_calving_date is not None
             days_open = (today - classification.last_calving_date).days
@@ -647,12 +677,13 @@ def list_breeding_candidates(
             ),
             reason=_BREEDING_CANDIDATE_REASONS[classification.kind],
             reason_code=classification.kind,
-            last_calving_date=classification.last_calving_date,
+            last_calving_date=anchor_calving_date,
             last_service_date=last_service_date,
             days_open=days_open,
             service_method_name=service_method_name,
             service_attempt_count=attempt_count,
             returned_from_pregnancy=returned_from_pregnancy,
+            previous_pregnancy_loss=previous_loss_by_dam.get(animal.id),
             note=classification.check_note,
         )
         entries.append((_BREEDING_CANDIDATE_REASON_ORDER[classification.kind], row))
@@ -681,11 +712,18 @@ def list_bred_animals(
     *,
     _classified: list[tuple[Animal, _Classification]] | None = None,
     _cycle_end_by_dam: dict[uuid.UUID, date] | None = None,
+    _previous_loss_by_dam: dict[uuid.UUID, str] | None = None,
     _service_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
     _confirmed_dates_by_dam: dict[uuid.UUID, list[date]] | None = None,
 ) -> list[BredAnimalRead]:
     today = today or today_istanbul()
-    last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else _latest_cycle_end_by_dam(db)
+    if _cycle_end_by_dam is None or _previous_loss_by_dam is None:
+        fetched_cycle_end, fetched_prev_loss = _latest_cycle_info_by_dam(db)
+        last_cycle_end_by_dam = _cycle_end_by_dam if _cycle_end_by_dam is not None else fetched_cycle_end
+        previous_loss_by_dam = _previous_loss_by_dam if _previous_loss_by_dam is not None else fetched_prev_loss
+    else:
+        last_cycle_end_by_dam = _cycle_end_by_dam
+        previous_loss_by_dam = _previous_loss_by_dam
     classified = _classified if _classified is not None else _classify_all_active_females(db, today)
     service_dates_by_dam = (
         _service_dates_by_dam if _service_dates_by_dam is not None else _bulk_service_dates_by_dam(db)
@@ -733,6 +771,7 @@ def list_bred_animals(
                 returned_from_pregnancy=_returned_from_pregnancy_from_cache(
                     confirmed_dates_by_dam.get(animal.id, []), event.service_date, since
                 ),
+                previous_pregnancy_loss=previous_loss_by_dam.get(animal.id),
                 # En son gebelik kontrolunun notu varsa (Gebe/Supheli
                 # satirlar) o gosterilir - kontrol henuz yapilmamis
                 # ("Tohumlu") satirlarda classification.check_note HER ZAMAN
@@ -2572,7 +2611,7 @@ def get_daily_overview(db: Session, today: date | None = None, include_kpis: boo
     today = today or today_istanbul()
     inventory = get_herd_inventory(db, today)
     classified = _classify_all_active_females(db, today)
-    cycle_end_by_dam = _latest_cycle_end_by_dam(db)
+    cycle_end_by_dam, previous_loss_by_dam = _latest_cycle_info_by_dam(db)
     service_dates_by_dam = _bulk_service_dates_by_dam(db)
     confirmed_dates_by_dam = _bulk_confirmed_pregnancy_service_dates_by_dam(db)
     breeding_candidates = list_breeding_candidates(
@@ -2580,6 +2619,7 @@ def get_daily_overview(db: Session, today: date | None = None, include_kpis: boo
         today,
         _classified=classified,
         _cycle_end_by_dam=cycle_end_by_dam,
+        _previous_loss_by_dam=previous_loss_by_dam,
         _service_dates_by_dam=service_dates_by_dam,
         _confirmed_dates_by_dam=confirmed_dates_by_dam,
     )
@@ -2588,6 +2628,7 @@ def get_daily_overview(db: Session, today: date | None = None, include_kpis: boo
         today,
         _classified=classified,
         _cycle_end_by_dam=cycle_end_by_dam,
+        _previous_loss_by_dam=previous_loss_by_dam,
         _service_dates_by_dam=service_dates_by_dam,
         _confirmed_dates_by_dam=confirmed_dates_by_dam,
     )

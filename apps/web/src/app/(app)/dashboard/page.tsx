@@ -96,21 +96,33 @@ export default async function DashboardPage() {
 
   const breedingNeeded: AttentionItem[] = breedingCandidates
     .filter((c) => c.reason_code !== 'postpartum_waiting')
-    .map((c) => ({
-      key: String(c.animal_id),
-      href: `/animals/${String(c.animal_id)}/profile`,
-      label: String(c.tag_number),
-      sublabel: String(c.reason ?? ''),
-    }));
+    .map((c) => {
+      const prevLoss =
+        typeof c.previous_pregnancy_loss === 'string' && c.previous_pregnancy_loss
+          ? ` · ⚠ ${c.previous_pregnancy_loss} sonrası`
+          : '';
+      return {
+        key: String(c.animal_id),
+        href: `/animals/${String(c.animal_id)}/profile`,
+        label: String(c.tag_number),
+        sublabel: `${String(c.reason ?? '')}${prevLoss}`,
+      };
+    });
 
   const checksNeeded: AttentionItem[] = bredAnimals
     .filter((b) => b.pregnancy_check_due === true)
-    .map((b) => ({
-      key: String(b.animal_id),
-      href: `/animals/${String(b.animal_id)}/profile`,
-      label: String(b.tag_number),
-      sublabel: `${String(b.days_since_service)} gün`,
-    }));
+    .map((b) => {
+      const prevLoss =
+        typeof b.previous_pregnancy_loss === 'string' && b.previous_pregnancy_loss
+          ? ` · ⚠ ${b.previous_pregnancy_loss} sonrası`
+          : '';
+      return {
+        key: String(b.animal_id),
+        href: `/animals/${String(b.animal_id)}/profile`,
+        label: String(b.tag_number),
+        sublabel: `${String(b.days_since_service)} gün${prevLoss}`,
+      };
+    });
 
   const upcomingCalvings: AttentionItem[] = bredAnimals
     .filter((b) => b.check_status === 'Gebe' && typeof b.days_until_calving === 'number' && b.days_until_calving <= 14)

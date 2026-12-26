@@ -36,8 +36,36 @@ export function formatKg(value: unknown): string {
   return `${formatNumberTR(value)} kg`;
 }
 
-export function formatReturnedFromPregnancy(value: unknown): string {
-  return value === true ? '⚠ Önceden Gebeydi' : '—';
+export function formatReturnedFromPregnancy(value: unknown, row?: ApiRecord): string {
+  const parts: string[] = [];
+  const prevLoss =
+    typeof row?.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss
+      ? row.previous_pregnancy_loss
+      : null;
+  if (prevLoss) {
+    parts.push(`⚠ ${prevLoss} sonrası`);
+  }
+  if (value === true) {
+    parts.push('⚠ Önceden Gebeydi');
+  }
+  return parts.length > 0 ? parts.join(' · ') : '—';
+}
+
+export function breedingWarningClass(row: ApiRecord): string {
+  if (row.returned_from_pregnancy === true) return 'font-bold text-red-600';
+  if (typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss) {
+    return 'font-semibold text-amber-700';
+  }
+  return 'text-slate-700';
+}
+
+export function formatBredAnimalStatus(value: unknown, row: ApiRecord): string {
+  const base = typeof value === 'string' && value ? value : '—';
+  const prevLoss =
+    typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss
+      ? row.previous_pregnancy_loss
+      : null;
+  return prevLoss ? `${base} (⚠ ${prevLoss} sonrası)` : base;
 }
 
 export function formatDaysUntilCalving(value: unknown): string {
@@ -47,14 +75,17 @@ export function formatDaysUntilCalving(value: unknown): string {
   return `${value} gün`;
 }
 
-/** Tohumlu ve Gebe Hayvanlar raporunda ayrı bir "Uyarı" sütunu yerine,
- * dikkat gerektiren satırlarda (kontrol zamanı gelmiş ya da önceden
- * gebeydi çelişkisi var) doğrudan Durum hücresini kırmızı/kalın gösterir
- * - satır zaten amber vurgulu olduğundan ayrı bir metin sütunu
- * gerekmiyor, bu tek başına yeterince göze batıyor. */
+/** Tohumlu ve Gebe Hayvanlar raporunda dikkat gerektiren satırlarda
+ * (kontrol zamanı gelmiş ya da önceden gebeydi çelişkisi var) Durum
+ * hücresini kırmızı/kalın, bir önceki gebeliği atık/ölü doğum olanlarda
+ * kehribar/yarı-kalın gösterir. */
 export function bredAnimalStatusClass(row: ApiRecord): string {
   const needsAttention = row.pregnancy_check_due === true || row.returned_from_pregnancy === true;
-  return needsAttention ? 'font-bold text-red-600' : 'text-slate-700';
+  if (needsAttention) return 'font-bold text-red-600';
+  if (typeof row.previous_pregnancy_loss === 'string' && row.previous_pregnancy_loss) {
+    return 'font-semibold text-amber-700';
+  }
+  return 'text-slate-700';
 }
 
 /** Anne (value) ve Baba (row.father_sire_name) küpe/isim bilgisini tek
